@@ -1,0 +1,18 @@
+{
+  "name": "Flight Wall & ATC Radar",
+  "short_name": "Flight Wall",
+  "description": "Retro Solari Flight Wall & Green ATC Radar display",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b0c0e",
+  "theme_color": "#0b0c0e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
