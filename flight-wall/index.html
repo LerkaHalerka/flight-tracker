@@ -1385,10 +1385,10 @@
       document.getElementById('wallDestCode').innerHTML = renderDotMatrix(f.dest, theme.secondary, theme.secGlow);
       document.getElementById('wallDestCity').textContent = f.destCity;
 
-      document.getElementById('wallProgressText').textContent = `EN ROUTE · ${f.progress}%`;
+      document.getElementById('wallProgressText').textContent = f.orig === '---' ? 'EN ROUTE · LIVE' : `EN ROUTE · ${f.progress}%`;
       const hrs = Math.floor(f.etaMins / 60);
       const mins = f.etaMins % 60;
-      document.getElementById('wallEtaText').textContent = hrs > 0 ? `ETA ${hrs}H ${mins}M` : `ETA ${mins}M`;
+      document.getElementById('wallEtaText').textContent = f.etaMins > 0 ? (hrs > 0 ? `ETA ${hrs}H ${mins}M` : `ETA ${mins}M`) : 'ETA --';
       const progEl = document.getElementById('wallProgressBar');
       progEl.style.width = `${f.progress}%`;
       progEl.className = `h-full ${theme.barClass} rounded-sm transition-all duration-700`;

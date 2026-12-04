@@ -12,6 +12,16 @@ function latLonToNm(lat0, lon0, lat1, lon1) {
   return { x, y };
 }
 
+function haversineNm(lat1, lon1, lat2, lon2) {
+  const R = 3440.065; // Earth radius in Nautical Miles
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 async function lookupRoute(callsign) {
   const clean = (callsign || '').trim().toUpperCase();
   if (!clean) return null;
@@ -29,8 +39,12 @@ async function lookupRoute(callsign) {
       flt: fr.callsign_iata || clean,
       orig: fr.origin?.iata_code || fr.origin?.icao_code || '---',
       origCity: [fr.origin?.municipality, fr.origin?.country_iso_name].filter(Boolean).join(', ') || 'UNKNOWN',
+      origLat: typeof fr.origin?.latitude === 'number' ? fr.origin.latitude : null,
+      origLon: typeof fr.origin?.longitude === 'number' ? fr.origin.longitude : null,
       dest: fr.destination?.iata_code || fr.destination?.icao_code || '---',
-      destCity: [fr.destination?.municipality, fr.destination?.country_iso_name].filter(Boolean).join(', ') || 'UNKNOWN'
+      destCity: [fr.destination?.municipality, fr.destination?.country_iso_name].filter(Boolean).join(', ') || 'UNKNOWN',
+      destLat: typeof fr.destination?.latitude === 'number' ? fr.destination.latitude : null,
+      destLon: typeof fr.destination?.longitude === 'number' ? fr.destination.longitude : null
     };
   } catch {
     return null;
@@ -72,6 +86,25 @@ exports.handler = async (event) => {
         const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
         const prefix = call.replace(/[0-9]/g, '').slice(0, 3);
         const route = idx < 15 ? await lookupRoute(call) : null;
+        const speed = typeof a.gs === 'number' ? Math.round(a.gs) : 0;
+
+        let progress = 50;
+        let etaMins = 0;
+        if (
+          route &&
+          route.origLat !== null && route.origLon !== null &&
+          route.destLat !== null && route.destLon !== null
+        ) {
+          const totalNm = haversineNm(route.origLat, route.origLon, route.destLat, route.destLon);
+          const remNm = haversineNm(a.lat, a.lon, route.destLat, route.destLon);
+          if (totalNm > 5) {
+            progress = Math.max(2, Math.min(99, Math.round(((totalNm - remNm) / totalNm) * 100)));
+          }
+          if (speed > 60) {
+            etaMins = Math.max(1, Math.round((remNm / speed) * 60));
+          }
+        }
+
         return {
           id: a.hex || `${call}-${idx}`,
           call,
@@ -88,7 +121,7 @@ exports.handler = async (event) => {
           x,
           y,
           heading: typeof a.track === 'number' ? Math.round(a.track) : 0,
-          speed: typeof a.gs === 'number' ? Math.round(a.gs) : 0,
+          speed,
           alt: typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : 0,
           vs: typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : 0,
           squawk: a.squawk || '----',
@@ -100,8 +133,8 @@ exports.handler = async (event) => {
           autopilotAlt: a.nav_altitude_mcp || null,
           rssi: typeof a.rssi === 'number' ? a.rssi : null,
           owner: a.ownOp || route?.airline || '',
-          progress: 50,
-          etaMins: 0
+          progress,
+          etaMins
         };
       })
     );
