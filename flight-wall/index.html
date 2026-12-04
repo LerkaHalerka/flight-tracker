@@ -8,6 +8,9 @@
   <meta name="theme-color" content="#0b0c0e" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
   <title>Flight Wall &amp; ATC Radar</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
@@ -17,90 +20,129 @@
     }
 
     body {
-      background-color: #0b0c0e;
-      background-image: radial-gradient(circle at 50% 0%, rgba(255, 170, 0, 0.04), transparent 60%);
-      color: #e7e5e4;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #08110c;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800'%3E%3Cg fill='none' stroke='%234ade80' stroke-opacity='0.06' stroke-width='1'%3E%3Ccircle cx='400' cy='400' r='120'/%3E%3Ccircle cx='400' cy='400' r='240'/%3E%3Ccircle cx='400' cy='400' r='360' stroke-dasharray='6 6'/%3E%3Cline x1='400' y1='20' x2='400' y2='780'/%3E%3Cline x1='20' y1='400' x2='780' y2='400'/%3E%3Cline x1='130' y1='130' x2='670' y2='670' stroke-opacity='0.035'/%3E%3Cline x1='670' y1='130' x2='130' y2='670' stroke-opacity='0.035'/%3E%3C/g%3E%3C/svg%3E");
+      background-position: center center;
+      background-repeat: no-repeat;
+      background-size: min(95vw, 95vh) min(95vw, 95vh);
+      background-attachment: fixed;
+      color: #f4f1ea;
+      font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       overflow-x: hidden;
     }
 
     .font-mono-led {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Vintage 1970s Walnut Woodgrain Side Panels + Brushed Dark Metal Chassis */
-    .retro-chassis {
-      background: linear-gradient(145deg, #25272c 0%, #16171b 55%, #0e0f12 100%);
-      border-top: 2px solid #353840;
-      border-bottom: 3px solid #090a0c;
-      border-left: 10px solid #4a2c16;
-      border-right: 10px solid #4a2c16;
-      box-shadow:
-        inset 3px 0 6px rgba(0, 0, 0, 0.7),
-        inset -3px 0 6px rgba(0, 0, 0, 0.7),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08),
-        0 26px 60px rgba(0, 0, 0, 0.9);
+    .flap-char {
+      font-family: "Oswald", "DIN Condensed", "Arial Narrow", "Helvetica Neue", sans-serif !important;
+      letter-spacing: 0.02em;
     }
 
+    /* Clean Matte Hardware Frame */
+    .retro-chassis {
+      background-color: #161618;
+      border: 1px solid #2c2c30;
+    }
+
+    /* Realistic Warm Walnut Wood Frame for Flight Wall */
+    .wood-frame {
+      background-color: #4f2f19;
+      background-image:
+        radial-gradient(ellipse 140% 35% at 22% 18%, rgba(125, 76, 40, 0.28) 0%, transparent 65%),
+        radial-gradient(ellipse 110% 28% at 78% 82%, rgba(30, 15, 6, 0.35) 0%, transparent 60%),
+        repeating-linear-gradient(
+          91deg,
+          rgba(22, 10, 3, 0.22) 0px,
+          rgba(22, 10, 3, 0.22) 1px,
+          transparent 1px,
+          transparent 5px,
+          rgba(165, 108, 62, 0.12) 5px,
+          rgba(165, 108, 62, 0.12) 8px,
+          transparent 8px,
+          transparent 15px
+        ),
+        repeating-linear-gradient(
+          89deg,
+          rgba(0, 0, 0, 0.12) 0px,
+          rgba(0, 0, 0, 0.12) 2px,
+          rgba(255, 205, 150, 0.05) 2px,
+          rgba(255, 205, 150, 0.05) 9px,
+          rgba(0, 0, 0, 0.07) 9px,
+          rgba(0, 0, 0, 0.07) 19px
+        ),
+        linear-gradient(180deg, rgba(255, 210, 165, 0.10) 0%, rgba(0, 0, 0, 0.05) 50%, rgba(0, 0, 0, 0.28) 100%);
+      border: 2px solid #2b170a;
+      box-shadow:
+        inset 0 1px 1px rgba(255, 215, 175, 0.22),
+        inset 0 -2px 5px rgba(0, 0, 0, 0.55),
+        0 14px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    @keyframes flapTopFold {
+      0% { transform: rotateX(0deg); filter: brightness(1); }
+      100% { transform: rotateX(-90deg); filter: brightness(0.42); }
+    }
+    @keyframes flapBottomUnfold {
+      0% { transform: rotateX(90deg); filter: brightness(0.42); }
+      100% { transform: rotateX(0deg); filter: brightness(1); }
+    }
     @keyframes flapFlip {
-      0% { transform: perspective(500px) rotateX(-88deg); opacity: 0.4; filter: brightness(1.4); }
-      55% { transform: perspective(500px) rotateX(14deg); opacity: 1; }
-      80% { transform: perspective(500px) rotateX(-5deg); }
-      100% { transform: perspective(500px) rotateX(0deg); filter: brightness(1); }
+      0% { transform: perspective(460px) rotateX(68deg); filter: brightness(0.6); }
+      100% { transform: perspective(460px) rotateX(0deg); filter: brightness(1); }
     }
     .flap-animate {
-      animation: flapFlip 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-      transform-origin: center top;
-      will-change: transform;
+      animation: flapFlip 0.34s cubic-bezier(0.22, 0.85, 0.36, 1) both;
+      transform-origin: center center;
     }
 
+    /* Realistic Slotted Chassis Screws */
     .retro-screw {
-      width: 9px;
-      height: 9px;
-      border-radius: 9999px;
-      background: radial-gradient(circle at 35% 35%, #525866, #1f2229);
-      border: 1px solid #090a0d;
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.15);
       position: relative;
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 32% 30%, #b8bec6 0%, #6f7680 48%, #3a3f46 100%);
+      border: 1px solid #1d2024;
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.35),
+        0 1px 2px rgba(0, 0, 0, 0.65);
+      flex-shrink: 0;
     }
     .retro-screw::after {
       content: "";
       position: absolute;
+      left: 2px;
+      right: 2px;
       top: 50%;
-      left: 1px;
-      right: 1px;
-      height: 1px;
-      background: #0b0c0f;
-      transform: rotate(-35deg);
+      height: 1.5px;
+      background: rgba(15, 17, 20, 0.85);
+      box-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.22);
+      transform: translateY(-50%) rotate(-32deg);
+    }
+    .wood-frame .retro-screw {
+      background: radial-gradient(circle at 32% 30%, #e0be84 0%, #9b7339 52%, #523817 100%);
+      border-color: #291908;
+    }
+    .wood-frame .retro-screw::after {
+      background: rgba(34, 20, 6, 0.88);
+      box-shadow: 0 0.5px 0 rgba(255, 230, 185, 0.28);
+      transform: translateY(-50%) rotate(24deg);
     }
 
-    /* Authentic LED Matrix + CRT scanline surface */
+    /* Clean Matte Split-Flap Board Surface */
     .led-matrix-surface {
-      background-color: #070708;
-      background-image:
-        radial-gradient(rgba(255, 190, 90, 0.045) 1px, transparent 1px),
-        repeating-linear-gradient(
-          to bottom,
-          rgba(0, 0, 0, 0) 0px,
-          rgba(0, 0, 0, 0) 2px,
-          rgba(0, 0, 0, 0.22) 3px,
-          rgba(0, 0, 0, 0.22) 4px
-        );
-      background-size: 5px 5px, 100% 4px;
-      box-shadow:
-        inset 0 0 70px rgba(0, 0, 0, 0.95),
-        inset 0 2px 10px rgba(0, 0, 0, 0.9);
+      background-color: #121214;
     }
 
-    /* Solari Split-Flap Departure Board Tile */
+    /* Classic Solari Split-Flap Tile */
     .split-flap {
       position: relative;
-      background: linear-gradient(180deg, #16171b 0%, #101114 49%, #0b0c0e 51%, #131418 100%);
-      border: 1px solid #2b2d34;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.05),
-        0 4px 10px rgba(0, 0, 0, 0.7);
+      background-color: #1c1c1f;
+      border: 1px solid #2e2e33;
     }
     .split-flap::after {
       content: "";
@@ -108,63 +150,115 @@
       left: 0;
       right: 0;
       top: 50%;
-      height: 2px;
-      background: rgba(0, 0, 0, 0.85);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      height: 1.5px;
+      background: rgba(0, 0, 0, 0.65);
       pointer-events: none;
     }
 
+    /* Individual 4-Layer Mechanical Split-Flap Character Cell (Ciferblat) */
+    .flap-char {
+      position: relative;
+      display: inline-block;
+      background-color: #0e0e11;
+      border: 1px solid #2b2b30;
+      border-radius: 5px;
+      line-height: 1;
+      perspective: 240px;
+      transform-style: preserve-3d;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
+    }
+    .flap-char::after {
+      content: "";
+      position: absolute;
+      left: -1px;
+      right: -1px;
+      top: 50%;
+      height: 2px;
+      transform: translateY(-50%);
+      background: rgba(0, 0, 0, 0.85);
+      border-left: 3px solid #4a4a52;
+      border-right: 3px solid #4a4a52;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .flap-half {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 50%;
+      overflow: hidden;
+      backface-visibility: hidden;
+    }
+    .flap-half-top {
+      top: 0;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(180deg, #2a2a30 0%, #1e1e23 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.45);
+    }
+    .flap-half-bottom {
+      bottom: 0;
+      border-radius: 0 0 4px 4px;
+      background: linear-gradient(180deg, #18181c 0%, #222227 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.55);
+    }
+    .flap-half > span {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 200%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .flap-half-top > span { top: 0; }
+    .flap-half-bottom > span { bottom: 0; }
+
+    .flap-fold-top {
+      z-index: 10;
+      transform-origin: center bottom;
+      box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.5);
+      animation: flapTopFold 0.19s ease-in forwards;
+    }
+    .flap-unfold-bottom {
+      z-index: 11;
+      transform-origin: center top;
+      transform: rotateX(90deg);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
+      animation: flapBottomUnfold 0.19s ease-out 0.18s forwards;
+    }
+
     .led-text-amber {
-      color: #ffaa00;
-      text-shadow: 0 0 8px rgba(255, 170, 0, 0.65), 0 0 20px rgba(255, 140, 0, 0.28);
+      color: #e5a93c;
     }
 
     .led-text-white {
-      color: #fef3c7;
-      text-shadow: 0 0 8px rgba(254, 243, 199, 0.45);
+      color: #f4f1ea;
     }
 
     .led-text-cyan {
-      color: #67e8f9;
-      text-shadow: 0 0 8px rgba(103, 232, 249, 0.45);
+      color: #7dd3fc;
     }
 
     .led-text-green {
       color: #4ade80;
-      text-shadow: 0 0 8px rgba(74, 222, 128, 0.55);
     }
 
     .led-text-red {
       color: #fb7185;
-      text-shadow: 0 0 8px rgba(251, 113, 133, 0.55);
     }
 
-    /* Dot-matrix LED mask for smaller telemetry readouts */
     .dotty-text {
-      -webkit-mask-image: radial-gradient(circle, #000 54%, rgba(0, 0, 0, 0.25) 72%);
-      -webkit-mask-size: 3px 3px;
-      mask-image: radial-gradient(circle, #000 54%, rgba(0, 0, 0, 0.25) 72%);
-      mask-size: 3px 3px;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.05em;
     }
 
-    /* Subtle CRT scanlines for Green Radar */
     .crt-scanlines {
-      background:
-        radial-gradient(circle at 35% 28%, rgba(160, 255, 190, 0.05), transparent 55%),
-        repeating-linear-gradient(
-          to bottom,
-          rgba(0, 0, 0, 0) 0px,
-          rgba(0, 0, 0, 0) 2px,
-          rgba(0, 14, 4, 0.34) 3px,
-          rgba(0, 14, 4, 0.34) 4px
-        );
-      pointer-events: none;
+      display: none;
     }
 
     .radar-text {
-      color: #33ff77;
-      text-shadow: 0 0 10px rgba(51, 255, 119, 0.65), 0 0 22px rgba(34, 255, 102, 0.25);
+      color: #4ade80;
     }
 
     /* Custom scrollbar for dark hardware feel */
@@ -269,7 +363,7 @@
       </div>
 
       <div class="space-y-3 text-xs font-mono-led">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-slate-400 mb-1">WALL / STATION NAME</label>
             <input id="inputStationName" type="text" value="HOME FLIGHT WALL" maxlength="28"
@@ -279,6 +373,11 @@
             <label class="block text-slate-400 mb-1">DEDICATION PLATE</label>
             <input id="inputDedication" type="text" value="SER. NO. 1225-XMAS" maxlength="32"
               class="w-full bg-[#05070a] border border-slate-700 rounded px-3 py-2 text-slate-100 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">RADAR CALIBRATION</label>
+            <input id="inputRadarCalibrated" type="text" value="CALIBRATED 1974" maxlength="28"
+              class="w-full bg-[#05070a] border border-slate-700 rounded px-3 py-2 text-slate-100 focus:outline-none focus:border-emerald-400" />
           </div>
         </div>
 
@@ -384,16 +483,16 @@
 
     <!-- ==================== VIEW 1: FLIGHT WALL (LED MATRIX) ==================== -->
     <section id="viewWall" class="flex-1 flex flex-col gap-4">
-      <!-- Vintage Brushed-Metal Chassis Frame -->
-      <div class="retro-chassis rounded-2xl p-2.5 sm:p-4 relative">
+      <!-- Warm Walnut Wood Chassis Frame -->
+      <div class="wood-frame rounded-2xl p-2.5 sm:p-4 relative">
         <!-- Corner Screws & Vintage Nameplate -->
         <div class="flex items-center justify-between px-1 pb-2">
           <div class="flex items-center gap-2">
             <span class="retro-screw"></span>
-            <span class="font-mono-led text-[10px] tracking-[0.25em] text-stone-400 uppercase">SOLARI-MATRIX FW-74 // AVIONICS</span>
+            <span class="font-mono-led text-[10px] tracking-[0.25em] text-amber-100/75 uppercase">SOLARI-MATRIX FW-74 // AVIONICS</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="font-mono-led text-[10px] tracking-widest text-amber-500/80">PWR ●</span>
+            <span class="font-mono-led text-[10px] tracking-widest text-amber-200/80">PWR ●</span>
             <span class="retro-screw"></span>
           </div>
         </div>
@@ -437,10 +536,8 @@
           <div class="grid grid-cols-1 md:grid-cols-12 items-center gap-5 py-2">
             <!-- Origin Split-Flap -->
             <div class="md:col-span-3 flex flex-col items-center md:items-start">
-              <div class="split-flap rounded-lg px-4 py-3 inline-flex items-center justify-center">
-                <div id="wallOriginCode" class="h-10 sm:h-14 flex items-center"></div>
-              </div>
-              <div id="wallOriginCity" class="font-mono-led dotty-text text-xs sm:text-sm text-stone-400 mt-2 uppercase tracking-wider truncate">
+              <div id="wallOriginCode" class="flex items-center gap-1.5"></div>
+              <div id="wallOriginCity" class="font-mono-led text-xs sm:text-sm text-stone-400 mt-2 uppercase tracking-wider truncate">
                 LOS ANGELES, US
               </div>
             </div>
@@ -451,25 +548,23 @@
                 <span id="wallProgressText">EN ROUTE · 38%</span>
                 <span id="wallEtaText">ETA 3H 42M</span>
               </div>
-              <div class="w-full h-3 bg-[#0c0d10] rounded border border-stone-800 relative overflow-hidden p-0.5">
-                <div id="wallProgressBar" class="h-full bg-amber-500/90 rounded-sm transition-all duration-700 shadow-[0_0_12px_rgba(255,170,0,0.65)]" style="width: 38%; background-image: repeating-linear-gradient(90deg, transparent, transparent 6px, rgba(0,0,0,0.35) 6px, rgba(0,0,0,0.35) 8px);"></div>
+              <div class="w-full h-2 bg-[#1c1c1f] rounded border border-[#2e2e33] overflow-hidden">
+                <div id="wallProgressBar" class="h-full bg-[#e5a93c] transition-all duration-700" style="width: 38%;"></div>
               </div>
               <div class="w-full split-flap rounded-lg px-3.5 py-2.5 mt-1 flex flex-wrap items-center justify-center gap-2.5">
-                <svg viewBox="0 0 24 24" class="w-5 h-5 text-amber-400 shrink-0" fill="currentColor">
+                <svg viewBox="0 0 24 24" class="w-5 h-5 text-[#e5a93c] shrink-0" fill="currentColor">
                   <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
                 </svg>
-                <span id="wallAircraftName" class="font-mono-led dotty-text text-base sm:text-xl font-black led-text-cyan tracking-wider">BOEING 767-300ER</span>
-                <span id="wallAircraftIcao" class="font-mono-led text-xs px-2 py-0.5 rounded bg-[#0a0b0e] border border-stone-700 text-amber-300 font-bold">B763</span>
+                <span id="wallAircraftName" class="font-mono-led text-base sm:text-xl font-bold text-[#f4f1ea] tracking-wider">BOEING 767-300ER</span>
+                <span id="wallAircraftIcao" class="font-mono-led text-xs px-2 py-0.5 rounded bg-[#121214] border border-[#2e2e33] text-[#e5a93c] font-bold">B763</span>
                 <span id="wallReg" class="font-mono-led text-xs text-stone-400">N175DZ</span>
               </div>
             </div>
 
             <!-- Destination Split-Flap -->
             <div class="md:col-span-3 flex flex-col items-center md:items-end">
-              <div class="split-flap rounded-lg px-4 py-3 inline-flex items-center justify-center">
-                <div id="wallDestCode" class="h-10 sm:h-14 flex items-center"></div>
-              </div>
-              <div id="wallDestCity" class="font-mono-led dotty-text text-xs sm:text-sm text-stone-400 mt-2 uppercase tracking-wider truncate">
+              <div id="wallDestCode" class="flex items-center gap-1.5"></div>
+              <div id="wallDestCity" class="font-mono-led text-xs sm:text-sm text-stone-400 mt-2 uppercase tracking-wider truncate">
                 NEW YORK, US
               </div>
             </div>
@@ -630,7 +725,7 @@
 
         <div class="flex items-center justify-between px-1 pt-2">
           <span class="retro-screw"></span>
-          <span class="font-mono-led text-[10px] tracking-[0.2em] text-stone-500">CALIBRATED 1974</span>
+          <span id="radarCalibratedText" class="font-mono-led text-[10px] tracking-[0.2em] text-stone-400 uppercase">CALIBRATED 1974</span>
           <span class="retro-screw"></span>
         </div>
       </div>
@@ -782,6 +877,7 @@
     let autoHideHeader = false;
     let hideToolbarTimer = null;
     let dedicationPlate = 'SER. NO. 1225-XMAS';
+    let radarCalibrated = 'CALIBRATED 1974';
     let overheadRadiusNm = 3.5;
     let overheadLabel = '◉ OVERHEAD';
 
@@ -1196,47 +1292,99 @@
     }
 
     function getAirlineLogoSvg(callsign, color) {
-      const code = (callsign || '').replace(/[0-9]/g, '').slice(0, 3).toUpperCase();
-      const logos = {
-        // Delta: iconic red widget triangle
-        DAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><polygon points="16,4 28,26 16,21" fill="#e11d48"/><polygon points="16,4 4,26 16,21" fill="#9f1239"/><polygon points="16,23 26,27 6,27" fill="#f43f5e"/></svg>`,
-        // United: blue globe with meridians
-        UAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="none" stroke="#38bdf8" stroke-width="2"/><ellipse cx="16" cy="16" rx="5.5" ry="11" fill="none" stroke="#38bdf8" stroke-width="1.5"/><line x1="5" y1="16" x2="27" y2="16" stroke="#38bdf8" stroke-width="1.5"/><line x1="7" y1="10.5" x2="25" y2="10.5" stroke="#0284c7" stroke-width="1.2"/><line x1="7" y1="21.5" x2="25" y2="21.5" stroke="#0284c7" stroke-width="1.2"/></svg>`,
-        // Southwest: heart emblem
-        SWA: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M16 27s-10-6.2-10-13.2A5.8 5.8 0 0 1 16 9.5a5.8 5.8 0 0 1 10 4.3C26 20.8 16 27 16 27z" fill="#f59e0b"/><path d="M16 27s-10-6.2-10-13.2A5.8 5.8 0 0 1 16 9.5z" fill="#ef4444"/><path d="M16 9.5a5.8 5.8 0 0 1 10 4.3c0 3.2-2.2 6.2-4.6 8.5L16 16z" fill="#3b82f6"/></svg>`,
-        // Alaska: stylized aurora wing / A
-        ASA: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 24L15 6h3l8 18h-4l-2-5h-7l-2 5H6zm9-9h4l-2-5-2 5z" fill="#10b981"/><path d="M5 12c6-3 15-3 22 1" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/></svg>`,
-        // American: eagle/flight ribbon
-        AAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M7 24L17 6l5 9-7 9H7z" fill="#e2e8f0"/><path d="M15 15l9-7-3 16h-6z" fill="#ef4444"/><path d="M10 19l8-4-2 9h-6z" fill="#3b82f6"/></svg>`,
-        // British Airways: speedmarque ribbon
-        BAW: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M4 17c7-6 16-6 24-2-7 1-14 3-24 2z" fill="#ef4444"/><path d="M6 21c7-4 15-4 22-1-7 2-14 4-22 1z" fill="#3b82f6"/></svg>`,
-        // Qantas: red tailfin with white wing
-        QFA: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 26L14 6h10l-5 20H6z" fill="#ef4444"/><path d="M11 21c3-4 7-7 11-8-3 3-5 6-6 10l-5-2z" fill="#f8fafc"/></svg>`,
-        // JetBlue: bold geometric tailfin
-        JBU: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="6" y="6" width="20" height="20" rx="4" fill="#0284c7"/><circle cx="12" cy="12" r="2" fill="#e0f2fe"/><circle cx="20" cy="12" r="2" fill="#e0f2fe"/><circle cx="12" cy="20" r="2" fill="#e0f2fe"/><circle cx="20" cy="20" r="2" fill="#e0f2fe"/><circle cx="16" cy="16" r="2.2" fill="#ffffff"/></svg>`,
-        // Air France: tricolor wing slash
-        AFR: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 24L16 7h4L10 24H6z" fill="#3b82f6"/><path d="M14 24L22 10h4L18 24h-4z" fill="#ef4444"/></svg>`,
-        // Emirates: red/gold crest
-        UAE: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#dc2626"/><path d="M10 19c3-6 9-7 12-5-2 2-5 3-7 6h6v2H10v-3z" fill="#fef08a"/></svg>`,
-        // Lufthansa: gold circle with crane
-        DLH: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#eab308"/><path d="M8 18l8-2 8-4-7 6-4 5-2-3-3-2z" fill="#0f172a"/></svg>`,
-        // ANA: twin blue tailfins
-        ANA: `<svg viewBox="0 0 32 32" class="w-full h-full"><polygon points="6,25 14,7 20,7 12,25" fill="#1d4ed8"/><polygon points="14,25 22,7 26,7 18,25" fill="#38bdf8"/></svg>`,
-        // Virgin Atlantic: crimson V-wing
-        VIR: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 9l10 16L26 9h-4.5L16 18.5 10.5 9H6z" fill="#e11d48"/></svg>`,
-        // easyJet: orange badge
-        EZY: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="4" y="6" width="24" height="20" rx="4" fill="#f97316"/><text x="16" y="20" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="900" font-family="sans-serif">eJ</text></svg>`,
-        // Singapore: gold kris bird
-        SIA: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 22c5-8 12-12 20-12-5 4-9 8-12 14l-8-2z" fill="#facc15"/><path d="M12 24l12-8-6 9-6-1z" fill="#ca8a04"/></svg>`,
-        // Qatar: burgundy oryx horn crest
-        QTR: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#881337"/><path d="M11 22c1-6 4-11 9-14-2 5-3 9-2 14h-7z" fill="#fda4af"/></svg>`,
-        // JAL: red tsurumaru crane circle
-        JAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#dc2626"/><path d="M9 17c3-4 6-4 7-1 1-3 4-3 7 1-3 1-5 2-7 5-2-3-4-4-7-5z" fill="#ffffff"/></svg>`,
-        // KLM: sky blue crown
-        KLM: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 22l2-9 5 4 3-7 3 7 5-4 2 9H6z" fill="#0ea5e9"/><circle cx="16" cy="8" r="1.8" fill="#bae6fd"/><rect x="6" y="23" width="20" height="2.5" rx="1" fill="#38bdf8"/></svg>`
+      let code = (callsign || '').replace(/[0-9]/g, '').slice(0, 3).toUpperCase();
+      // Map regional & subsidiary callsigns to parent / brand logos where appropriate
+      const aliases = {
+        JZA: 'ACA', ROU: 'ACA', WEN: 'WJA',
+        ENY: 'AAL', PDT: 'AAL', JIA: 'AAL', PSA: 'AAL',
+        EDV: 'DAL',
+        QXE: 'ASA',
+        SKW: 'SKW', RPA: 'RPA', ASH: 'ASH',
+        PAC: 'GTI', ABX: 'ABX'
       };
+      code = aliases[code] || code;
+
+      const logos = {
+        // North America Mainline
+        DAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><polygon points="16,4 28,26 16,21" fill="#e11d48"/><polygon points="16,4 4,26 16,21" fill="#9f1239"/><polygon points="16,23 26,27 6,27" fill="#f43f5e"/></svg>`,
+        UAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="none" stroke="#38bdf8" stroke-width="2"/><ellipse cx="16" cy="16" rx="5.5" ry="11" fill="none" stroke="#38bdf8" stroke-width="1.5"/><line x1="5" y1="16" x2="27" y2="16" stroke="#38bdf8" stroke-width="1.5"/><line x1="7" y1="10.5" x2="25" y2="10.5" stroke="#0284c7" stroke-width="1.2"/><line x1="7" y1="21.5" x2="25" y2="21.5" stroke="#0284c7" stroke-width="1.2"/></svg>`,
+        SWA: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M16 27s-10-6.2-10-13.2A5.8 5.8 0 0 1 16 9.5a5.8 5.8 0 0 1 10 4.3C26 20.8 16 27 16 27z" fill="#f59e0b"/><path d="M16 27s-10-6.2-10-13.2A5.8 5.8 0 0 1 16 9.5z" fill="#ef4444"/><path d="M16 9.5a5.8 5.8 0 0 1 10 4.3c0 3.2-2.2 6.2-4.6 8.5L16 16z" fill="#3b82f6"/></svg>`,
+        ASA: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 24L15 6h3l8 18h-4l-2-5h-7l-2 5H6zm9-9h4l-2-5-2 5z" fill="#10b981"/><path d="M5 12c6-3 15-3 22 1" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/></svg>`,
+        AAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M7 24L17 6l5 9-7 9H7z" fill="#e2e8f0"/><path d="M15 15l9-7-3 16h-6z" fill="#ef4444"/><path d="M10 19l8-4-2 9h-6z" fill="#3b82f6"/></svg>`,
+        JBU: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="6" y="6" width="20" height="20" rx="4" fill="#0284c7"/><circle cx="12" cy="12" r="2" fill="#e0f2fe"/><circle cx="20" cy="12" r="2" fill="#e0f2fe"/><circle cx="12" cy="20" r="2" fill="#e0f2fe"/><circle cx="20" cy="20" r="2" fill="#e0f2fe"/><circle cx="16" cy="16" r="2.2" fill="#ffffff"/></svg>`,
+        HAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#7c3aed"/><path d="M9 22c2-6 7-10 13-11-3 5-6 9-13 11z" fill="#f472b6"/><circle cx="20" cy="12" r="2.2" fill="#fef08a"/></svg>`,
+        FFT: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#15803d"/><path d="M9 12h14v3H13v2h8v3h-8v4H9V12z" fill="#ffffff"/></svg>`,
+        NKS: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#facc15"/><text x="16" y="21" text-anchor="middle" fill="#111827" font-size="13" font-weight="900" font-family="sans-serif">NK</text></svg>`,
+        SCX: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1e3a8a"/><path d="M7 18c4-5 10-7 18-5-5 3-11 5-18 5z" fill="#f59e0b"/></svg>`,
+        AAY: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#f59e0b"/><path d="M9 20l7-10 7 10h-3.5L16 14.5 12.5 20H9z" fill="#1d4ed8"/></svg>`,
+        // Canada
+        ACA: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#dc2626"/><path d="M16 7l2 5 4-1-2 4 4 2-3 2 1 3-6-2-6 2 1-3-3-2 4-2-2-4 4 1z" fill="#ffffff"/></svg>`,
+        WJA: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#0f766e"/><path d="M8 12l4 9 4-6 4 6 4-9" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        POE: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1e293b"/><text x="16" y="20" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="900" font-family="sans-serif">PD</text></svg>`,
+        TSC: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#0284c7"/><polygon points="16,7 18.5,14 25,14 19.8,18 21.8,25 16,20.8 10.2,25 12.2,18 7,14 13.5,14" fill="#ffffff"/></svg>`,
+        FLE: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#65a30d"/><text x="16" y="20" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="900" font-family="sans-serif">F8</text></svg>`,
+        // US Regionals
+        SKW: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1d4ed8"/><path d="M7 18c5-4 12-5 18-3-6 2-12 4-18 3z" fill="#e2e8f0"/></svg>`,
+        RPA: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#1e3a8a"/><text x="16" y="20" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="900" font-family="sans-serif">YX</text></svg>`,
+        ASH: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#991b1b"/><text x="16" y="20" text-anchor="middle" fill="#fef3c7" font-size="11" font-weight="900" font-family="sans-serif">YV</text></svg>`,
+        // Cargo
+        FDX: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="4" y="6" width="24" height="20" rx="4" fill="#4c1d95"/><text x="16" y="20" text-anchor="middle" fill="#fb923c" font-size="11" font-weight="900" font-family="sans-serif">FX</text></svg>`,
+        UPS: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M7 7h18v11c0 5-9 8-9 8s-9-3-9-8V7z" fill="#451a03" stroke="#f59e0b" stroke-width="1.8"/><text x="16" y="18" text-anchor="middle" fill="#fbbf24" font-size="8.5" font-weight="900" font-family="sans-serif">UPS</text></svg>`,
+        GTI: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#0369a1"/><path d="M9 21l7-11 7 11-7-3z" fill="#facc15"/></svg>`,
+        DHL: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="4" y="7" width="24" height="18" rx="3" fill="#facc15"/><text x="16" y="19.5" text-anchor="middle" fill="#dc2626" font-size="9.5" font-weight="900" font-family="sans-serif">DHL</text></svg>`,
+        // Europe
+        BAW: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M4 17c7-6 16-6 24-2-7 1-14 3-24 2z" fill="#ef4444"/><path d="M6 21c7-4 15-4 22-1-7 2-14 4-22 1z" fill="#3b82f6"/></svg>`,
+        AFR: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 24L16 7h4L10 24H6z" fill="#3b82f6"/><path d="M14 24L22 10h4L18 24h-4z" fill="#ef4444"/></svg>`,
+        DLH: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#eab308"/><path d="M8 18l8-2 8-4-7 6-4 5-2-3-3-2z" fill="#0f172a"/></svg>`,
+        VIR: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 9l10 16L26 9h-4.5L16 18.5 10.5 9H6z" fill="#e11d48"/></svg>`,
+        EZY: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="4" y="6" width="24" height="20" rx="4" fill="#f97316"/><text x="16" y="20" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="900" font-family="sans-serif">eJ</text></svg>`,
+        KLM: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 22l2-9 5 4 3-7 3 7 5-4 2 9H6z" fill="#0ea5e9"/><circle cx="16" cy="8" r="1.8" fill="#bae6fd"/><rect x="6" y="23" width="20" height="2.5" rx="1" fill="#38bdf8"/></svg>`,
+        RYR: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1e3a8a"/><path d="M11 22c1-7 4-11 10-12-2 5-3 9-2 12h-8z" fill="#facc15"/></svg>`,
+        WZZ: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#be185d"/><text x="16" y="20" text-anchor="middle" fill="#e0f2fe" font-size="11" font-weight="900" font-family="sans-serif">W6</text></svg>`,
+        EIN: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#065f46"/><circle cx="16" cy="12" r="3" fill="#34d399"/><circle cx="13" cy="17" r="3" fill="#34d399"/><circle cx="19" cy="17" r="3" fill="#34d399"/><rect x="15.2" y="18" width="1.6" height="6" fill="#34d399"/></svg>`,
+        SWR: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="3" fill="#dc2626"/><path d="M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4v-4z" fill="#ffffff"/></svg>`,
+        AUA: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#dc2626"/><path d="M8 21l8-11 8 11h-4l-4-6-4 6H8z" fill="#ffffff"/></svg>`,
+        IBE: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M7 22c4-7 10-11 18-11-3 5-8 9-14 11H7z" fill="#dc2626"/><path d="M11 23c4-4 9-6 14-6-2 3-6 5-11 6h-3z" fill="#facc15"/></svg>`,
+        SAS: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#1e3a8a"/><text x="16" y="19.5" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="900" font-family="sans-serif">SAS</text></svg>`,
+        FIN: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#f8fafc"/><path d="M13 8h4v16h-4zM8 14h16v4H8z" fill="#1e3a8a"/></svg>`,
+        TAP: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="11" height="20" rx="2" fill="#16a34a"/><rect x="16" y="6" width="11" height="20" rx="2" fill="#dc2626"/><text x="16" y="19" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="900" font-family="sans-serif">TP</text></svg>`,
+        ICE: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1d4ed8"/><path d="M8 20l8-10 8 10-8-4z" fill="#facc15"/></svg>`,
+        NOZ: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#dc2626"/><rect x="6" y="14" width="20" height="4" fill="#ffffff"/></svg>`,
+        THY: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#dc2626"/><path d="M10 18c3-5 8-7 13-6-3 3-6 5-8 9l-5-3z" fill="#ffffff"/></svg>`,
+        // Middle East & Africa
+        UAE: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#dc2626"/><path d="M10 19c3-6 9-7 12-5-2 2-5 3-7 6h6v2H10v-3z" fill="#fef08a"/></svg>`,
+        QTR: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#881337"/><path d="M11 22c1-6 4-11 9-14-2 5-3 9-2 14h-7z" fill="#fda4af"/></svg>`,
+        ETD: `<svg viewBox="0 0 32 32" class="w-full h-full"><polygon points="16,5 27,16 16,27 5,16" fill="#ca8a04"/><polygon points="16,9 23,16 16,23 9,16" fill="#1c1917"/></svg>`,
+        SVA: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#15803d"/><path d="M10 17h12M16 11v10" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+        ETH: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="6.5" fill="#16a34a"/><rect x="5" y="12.5" width="22" height="7" fill="#eab308"/><rect x="5" y="19.5" width="22" height="6.5" fill="#dc2626"/></svg>`,
+        ELY: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1d4ed8"/><polygon points="16,9 22,20 10,20" fill="none" stroke="#ffffff" stroke-width="1.6"/><polygon points="16,23 22,12 10,12" fill="none" stroke="#ffffff" stroke-width="1.6"/></svg>`,
+        // Asia-Pacific
+        ANA: `<svg viewBox="0 0 32 32" class="w-full h-full"><polygon points="6,25 14,7 20,7 12,25" fill="#1d4ed8"/><polygon points="14,25 22,7 26,7 18,25" fill="#38bdf8"/></svg>`,
+        JAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#dc2626"/><path d="M9 17c3-4 6-4 7-1 1-3 4-3 7 1-3 1-5 2-7 5-2-3-4-4-7-5z" fill="#ffffff"/></svg>`,
+        SIA: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 22c5-8 12-12 20-12-5 4-9 8-12 14l-8-2z" fill="#facc15"/><path d="M12 24l12-8-6 9-6-1z" fill="#ca8a04"/></svg>`,
+        CPA: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#065f46"/><path d="M9 21c4-5 9-8 15-8-4 3-8 6-11 10l-4-2z" fill="#f8fafc"/></svg>`,
+        KAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#0284c7"/><path d="M5 16a11 11 0 0 0 22 0c-3 3-8 3-11 0s-8-3-11 0z" fill="#dc2626"/></svg>`,
+        AAR: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M7 22l9-13 9 13h-4.5L16 15.5 11.5 22H7z" fill="#dc2626"/><path d="M13 18l3-4 3 4" fill="#eab308"/></svg>`,
+        EVA: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#15803d"/><circle cx="16" cy="16" r="5" fill="#f97316"/></svg>`,
+        CAL: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1e3a8a"/><circle cx="16" cy="16" r="4.5" fill="#f472b6"/></svg>`,
+        CCA: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#dc2626"/><path d="M10 19c2-6 6-9 12-9-3 3-5 6-6 10l-6-1z" fill="#fef08a"/></svg>`,
+        QFA: `<svg viewBox="0 0 32 32" class="w-full h-full"><path d="M6 26L14 6h10l-5 20H6z" fill="#ef4444"/><path d="M11 21c3-4 7-7 11-8-3 3-5 6-6 10l-5-2z" fill="#f8fafc"/></svg>`,
+        ANZ: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#111827"/><path d="M11 21c2-5 6-9 10-8-2 2-3 4-1 5 2 1 0 4-3 4s-5 0-6-1z" fill="#e2e8f0"/></svg>`,
+        AIC: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#b91c1c"/><circle cx="16" cy="16" r="6" fill="none" stroke="#facc15" stroke-width="2"/></svg>`,
+        // Latin America
+        AMX: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1e3a8a"/><path d="M9 19c3-5 8-8 14-8-3 4-6 7-9 10l-5-2z" fill="#ef4444"/></svg>`,
+        VOI: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#18181b"/><polygon points="10,11 16,22 22,11" fill="#a855f7"/></svg>`,
+        AVA: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#dc2626"/><path d="M9 21l7-11 7 11-7-3z" fill="#ffffff"/></svg>`,
+        CMP: `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="#1d4ed8"/><path d="M6 16h20M16 6v20" stroke="#93c5fd" stroke-width="1.5"/></svg>`,
+        LAN: `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="5" y="6" width="22" height="20" rx="4" fill="#1e1b4b"/><polygon points="16,8 24,22 8,22" fill="#e11d48"/></svg>`
+      };
+
       if (logos[code]) return logos[code];
-      return `<svg viewBox="0 0 32 32" class="w-full h-full"><circle cx="16" cy="16" r="11" fill="none" stroke="${color || '#94a3b8'}" stroke-width="2"/><path d="M16 7l3 8 6 2-6 2-3 6-3-6-6-2 6-2z" fill="${color || '#94a3b8'}"/></svg>`;
+
+      // Clean monogram badge for private/charter/unlisted carriers
+      const badgeText = code || 'FLT';
+      const badgeColor = color || '#e5a93c';
+      return `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="3" y="5" width="26" height="22" rx="4" fill="#18181b" stroke="${badgeColor}" stroke-width="1.5"/><text x="16" y="19.5" text-anchor="middle" fill="${badgeColor}" font-size="9.5" font-weight="800" font-family="monospace">${badgeText}</text></svg>`;
     }
 
     // Classic 5x7 Dot-Matrix LED Font (ciferblat / departure board style)
@@ -1281,32 +1429,38 @@
       ' ': ['00000','00000','00000','00000','00000','00000','00000']
     };
 
-    function renderDotMatrix(text, litColor = '#ffaa00', glowColor = 'rgba(255,170,0,0.65)') {
-      const str = (text || '').toUpperCase();
-      const pitch = 6;
-      const r = 2.2;
-      const charCols = 5;
-      const gapCols = 1;
-      const totalCols = Math.max(1, str.length * (charCols + gapCols) - gapCols);
-      const width = totalCols * pitch;
-      const height = 7 * pitch;
+    let lastRenderedFlightId = null;
+    const prevFlapStrings = { call: '', orig: '', dest: '' };
 
-      let dots = '';
-      for (let ci = 0; ci < str.length; ci++) {
-        const glyph = FONT_5X7[str[ci]] || FONT_5X7[' '];
-        const xOffset = ci * (charCols + gapCols);
-        for (let row = 0; row < 7; row++) {
-          for (let col = 0; col < 5; col++) {
-            const cx = (xOffset + col) * pitch + pitch / 2;
-            const cy = row * pitch + pitch / 2;
-            const isOn = glyph[row][col] === '1';
-            dots += isOn
-              ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${litColor}" />`
-              : `<circle cx="${cx}" cy="${cy}" r="${r * 0.85}" fill="#1b1915" />`;
-          }
+    function renderDotMatrix(text, litColor = '#e5a93c', prevText = null, animate = false) {
+      const str = (text || '').toUpperCase();
+      const prev = (prevText || str).toUpperCase();
+      const isAirportCode = str.length <= 3;
+      const sizeCls = isAirportCode
+        ? 'w-11 h-14 sm:w-14 sm:h-16 text-3xl sm:text-4xl'
+        : 'w-8 h-10 sm:w-10 sm:h-12 text-xl sm:text-2xl';
+
+      return `<div class="flex items-center gap-1 sm:gap-1.5">${str.split('').map((ch, idx) => {
+        const nextC = ch === ' ' ? '&nbsp;' : ch;
+        const oldCh = prev[idx] || ' ';
+        const prevC = oldCh === ' ' ? '&nbsp;' : oldCh;
+        const shouldFlip = animate && prevText !== null && oldCh !== ch;
+        const delayMs = idx * 45;
+
+        if (!shouldFlip) {
+          return `<div class="flap-char font-mono-led font-bold ${sizeCls}" style="color: ${litColor};">
+            <div class="flap-half flap-half-top"><span>${nextC}</span></div>
+            <div class="flap-half flap-half-bottom"><span>${nextC}</span></div>
+          </div>`;
         }
-      }
-      return `<svg viewBox="0 0 ${width} ${height}" class="h-full w-auto" style="filter: drop-shadow(0 0 6px ${glowColor});">${dots}</svg>`;
+
+        return `<div class="flap-char font-mono-led font-bold ${sizeCls}" style="color: ${litColor};">
+          <div class="flap-half flap-half-top"><span>${nextC}</span></div>
+          <div class="flap-half flap-half-bottom"><span>${prevC}</span></div>
+          <div class="flap-half flap-half-top flap-fold-top" style="animation-delay: ${delayMs}ms;"><span>${prevC}</span></div>
+          <div class="flap-half flap-half-bottom flap-unfold-bottom" style="animation-delay: ${delayMs + 165}ms;"><span>${nextC}</span></div>
+        </div>`;
+      }).join('')}</div>`;
     }
 
     function recordDailyStats() {
@@ -1342,13 +1496,15 @@
       recordDailyStats();
       const f = getSelectedFlight();
       if (!f) return;
+      const isNewFlight = f.id !== lastRenderedFlightId;
+      lastRenderedFlightId = f.id;
       const { dist, brg } = getDistAndBrg(f);
       const theme = LED_THEMES[ledTheme] || LED_THEMES.amber;
 
       document.getElementById('wallAirlineStripe').style.backgroundColor = f.color;
-      document.getElementById('wallAirlineStripe').style.boxShadow = `0 0 15px ${f.color}99`;
+      document.getElementById('wallAirlineStripe').style.boxShadow = 'none';
       document.getElementById('wallAirlineLogo').innerHTML = getAirlineLogoSvg(f.call, f.color);
-      document.getElementById('wallCallsign').innerHTML = renderDotMatrix(f.call, theme.primary, theme.glow);
+      document.getElementById('wallCallsign').innerHTML = renderDotMatrix(f.call, theme.primary, prevFlapStrings.call || null, isNewFlight);
       document.getElementById('wallFlightNum').textContent = f.flt;
       document.getElementById('wallAirline').textContent = f.airline;
 
@@ -1380,10 +1536,16 @@
       document.getElementById('wallDist').textContent = fmtDist(dist);
       document.getElementById('wallBrg').textContent = `${String(brg).padStart(3, '0')}°`;
 
-      document.getElementById('wallOriginCode').innerHTML = renderDotMatrix(f.orig, theme.secondary, theme.secGlow);
+      document.getElementById('wallOriginCode').innerHTML = renderDotMatrix(f.orig, theme.secondary, prevFlapStrings.orig || null, isNewFlight);
       document.getElementById('wallOriginCity').textContent = f.origCity;
-      document.getElementById('wallDestCode').innerHTML = renderDotMatrix(f.dest, theme.secondary, theme.secGlow);
+      document.getElementById('wallDestCode').innerHTML = renderDotMatrix(f.dest, theme.secondary, prevFlapStrings.dest || null, isNewFlight);
       document.getElementById('wallDestCity').textContent = f.destCity;
+
+      if (isNewFlight) {
+        prevFlapStrings.call = f.call;
+        prevFlapStrings.orig = f.orig;
+        prevFlapStrings.dest = f.dest;
+      }
 
       document.getElementById('wallProgressText').textContent = f.orig === '---' ? 'EN ROUTE · LIVE' : `EN ROUTE · ${f.progress}%`;
       const hrs = Math.floor(f.etaMins / 60);
@@ -1431,30 +1593,30 @@
       // Update Stats for Nerds Dossier
       updateNerdStats(f);
 
-      // Render Queue Cards
+      // Render Queue Cards (Solari Split-Flap Tiles)
       const queueEl = document.getElementById('wallQueueGrid');
       queueEl.innerHTML = flights.slice(0, 32).map(fl => {
         const active = fl.id === f.id;
         const d = Math.hypot(fl.x, fl.y);
         return `
           <button onclick="selectFlight('${fl.id}')"
-            class="text-left p-2.5 rounded-lg border transition-all font-mono-led ${
+            class="split-flap text-left p-2.5 rounded-md transition-colors font-mono-led ${
               active
-                ? 'bg-amber-500/10 border-amber-500/50 shadow-[0_0_12px_rgba(245,158,11,0.12)]'
-                : 'bg-[#0b1018] border-slate-800/80 hover:border-slate-600'
+                ? '!border-[#e5a93c] !bg-[#23221d]'
+                : 'hover:border-stone-500'
             }">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="w-5 h-5 rounded bg-[#070a10] border border-slate-700/80 p-0.5 shrink-0 inline-flex items-center justify-center">
+                <span class="w-5 h-5 rounded bg-[#141416] border border-[#2e2e33] p-0.5 shrink-0 inline-flex items-center justify-center">
                   ${getAirlineLogoSvg(fl.call, fl.color)}
                 </span>
-                <span class="text-xs font-bold truncate ${active ? 'text-amber-400' : 'text-slate-200'}">${fl.call}</span>
+                <span class="text-xs font-bold tracking-wider truncate ${active ? 'text-[#e5a93c]' : 'text-[#f4f1ea]'}">${fl.call}</span>
               </div>
-              <span class="text-[11px] text-slate-400 shrink-0">${fmtDist(d)}</span>
+              <span class="text-[11px] text-stone-400 shrink-0">${fmtDist(d)}</span>
             </div>
-            <div class="text-[11px] text-slate-400 mt-1.5 flex justify-between">
+            <div class="text-[11px] text-stone-400 mt-1.5 flex justify-between">
               <span>${fl.orig} → ${fl.dest}</span>
-              <span class="text-slate-500">${fl.icao}</span>
+              <span class="text-stone-500">${fl.icao}</span>
             </div>
           </button>
         `;
@@ -1816,12 +1978,13 @@
 
     function triggerFlapFlip() {
       playFlapClack();
-      ['wallOriginCode', 'wallDestCode', 'wallCallsign', 'wallAircraftName', 'wallAlt', 'wallSpd', 'wallHdg', 'wallVs', 'wallSquawk'].forEach(id => {
+      ['wallAircraftName', 'wallAlt', 'wallSpd', 'wallHdg', 'wallVs', 'wallSquawk'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.classList.remove('flap-animate');
-        void el.offsetWidth;
-        el.classList.add('flap-animate');
+        const target = el.closest('.split-flap') || el;
+        target.classList.remove('flap-animate');
+        void target.offsetWidth;
+        target.classList.add('flap-animate');
       });
     }
 
@@ -1953,6 +2116,7 @@
         const cfg = {
           stationName: document.getElementById('stationTitle').textContent,
           dedicationPlate,
+          radarCalibrated,
           dataMode,
           homeLat,
           homeLon,
@@ -1994,6 +2158,11 @@
           dedicationPlate = cfg.dedicationPlate;
           document.getElementById('dedicationPlateText').textContent = dedicationPlate;
           document.getElementById('inputDedication').value = dedicationPlate;
+        }
+        if (cfg.radarCalibrated) {
+          radarCalibrated = cfg.radarCalibrated;
+          document.getElementById('radarCalibratedText').textContent = radarCalibrated;
+          document.getElementById('inputRadarCalibrated').value = radarCalibrated;
         }
         if (cfg.dataMode) {
           dataMode = cfg.dataMode;
@@ -2063,6 +2232,8 @@
       document.getElementById('stationTitle').textContent = title.toUpperCase();
       dedicationPlate = (document.getElementById('inputDedication').value.trim() || 'SER. NO. 1225-XMAS').toUpperCase();
       document.getElementById('dedicationPlateText').textContent = dedicationPlate;
+      radarCalibrated = (document.getElementById('inputRadarCalibrated').value.trim() || 'CALIBRATED 1974').toUpperCase();
+      document.getElementById('radarCalibratedText').textContent = radarCalibrated;
 
       dataMode = document.getElementById('inputDataMode').value;
       homeLat = parseFloat(document.getElementById('inputLat').value) || 33.9416;
@@ -2110,10 +2281,26 @@
       if (currentView === 'radar') resizeRadarCanvas();
     });
 
+    // Keep screen awake via Screen Wake Lock API (for tablets/kiosks)
+    let wakeLock = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch {}
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    });
+    window.addEventListener('click', requestWakeLock, { once: true });
+
     // Boot
     loadConfigFromStorage();
     updatePinUI();
     resetToolbarHideTimer();
+    requestWakeLock();
     if (dataMode === 'live') {
       pollLiveFlights();
       livePollTimer = setInterval(pollLiveFlights, liveRefreshSec * 1000);
