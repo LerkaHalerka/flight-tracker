@@ -133,35 +133,43 @@
       transform: translateY(-50%) rotate(24deg);
     }
 
-    /* 1990s Aged Departure Board Surface & Acrylic Patina */
+    /* 1990s Aged Departure Board Surface & Textured CRT/Acrylic Screen */
     .led-matrix-surface {
       position: relative;
       overflow: hidden;
-      background-color: #151412;
+      background-color: #131210;
       background-image:
-        radial-gradient(ellipse at 50% 45%, rgba(255, 228, 180, 0.035) 0%, rgba(0, 0, 0, 0.42) 100%),
-        linear-gradient(128deg, rgba(255, 244, 214, 0.045) 0%, transparent 36%, rgba(0, 0, 0, 0.14) 100%);
+        radial-gradient(ellipse at 50% 45%, rgba(255, 224, 170, 0.055) 0%, rgba(18, 16, 13, 0.45) 68%, rgba(0, 0, 0, 0.78) 100%),
+        linear-gradient(125deg, rgba(255, 246, 224, 0.085) 0%, rgba(255, 246, 224, 0.025) 28%, transparent 29%, rgba(0, 0, 0, 0.22) 100%);
       box-shadow:
-        inset 0 0 36px rgba(0, 0, 0, 0.72),
-        inset 0 1px 0 rgba(255, 232, 195, 0.08);
-      filter: sepia(0.11) contrast(0.95) saturate(0.90);
+        inset 0 0 54px rgba(0, 0, 0, 0.88),
+        inset 0 2px 10px rgba(0, 0, 0, 0.9),
+        inset 0 -1px 0 rgba(255, 225, 180, 0.07);
+      filter: sepia(0.12) contrast(0.96) saturate(0.90);
     }
     .led-matrix-surface::before {
       content: "";
       position: absolute;
       inset: 0;
       background-image:
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E"),
         repeating-linear-gradient(
           0deg,
-          rgba(0, 0, 0, 0.07) 0px,
-          rgba(0, 0, 0, 0.07) 1px,
+          rgba(0, 0, 0, 0.24) 0px,
+          rgba(0, 0, 0, 0.24) 1px,
           transparent 1px,
           transparent 3px
         ),
-        radial-gradient(circle at 20% 20%, rgba(255, 235, 195, 0.03) 0%, transparent 55%);
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 235, 200, 0.022) 0px,
+          rgba(255, 235, 200, 0.022) 1px,
+          transparent 1px,
+          transparent 3px
+        );
       pointer-events: none;
       z-index: 30;
-      opacity: 0.45;
+      opacity: 0.72;
     }
 
     /* Classic Solari Split-Flap Tile */
