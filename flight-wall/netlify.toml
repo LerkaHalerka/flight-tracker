@@ -1,8 +1,0 @@
-[build]
-  publish = "."
-  functions = "netlify/functions"
-
-[[redirects]]
-  from = "/api/flights"
-  to = "/.netlify/functions/flights"
-  status = 200
