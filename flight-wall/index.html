@@ -536,18 +536,14 @@
           <!-- Top Row: Airline, Callsign, Status, Cycle Indicator -->
           <div class="flex flex-wrap items-start justify-between gap-4 border-b border-stone-800/80 pb-4">
             <div class="flex items-center gap-3.5">
-              <div id="wallAirlineStripe" class="w-2 h-12 sm:h-14 rounded-sm bg-amber-400 shadow-[0_0_15px_rgba(255,176,32,0.6)]"></div>
-              <div id="wallAirlineLogo" class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[#0d0e11] border border-stone-700/80 flex items-center justify-center p-2 shrink-0 shadow-inner"></div>
+              <div id="wallAirlineStripe" class="w-2 h-16 sm:h-20 rounded-sm bg-amber-400 shadow-[0_0_15px_rgba(255,176,32,0.6)]"></div>
+              <div id="wallAirlineLogo" class="w-16 h-16 sm:w-20 sm:h-20 rounded-lg bg-[#0d0e11] border border-stone-700/80 flex items-center justify-center p-1.5 shrink-0 shadow-inner"></div>
               <div>
                 <div class="flex items-center gap-3 flex-wrap">
-                  <div id="wallCallsign" class="h-9 sm:h-11 flex items-center"></div>
-                  <span id="wallFlightNum" class="font-mono-led dotty-text text-sm sm:text-base px-2 py-0.5 rounded bg-[#141519] border border-stone-700/80 text-amber-200/80">
-                    DL 412
-                  </span>
+                  <div id="wallCallsign" class="h-10 sm:h-12 flex items-center"></div>
+                  <div id="wallFlightNum" class="flex items-center"></div>
                 </div>
-                <div id="wallAirline" class="font-mono-led dotty-text text-xs sm:text-sm tracking-[0.22em] uppercase text-stone-400 mt-1.5">
-                  DELTA AIR LINES
-                </div>
+                <div id="wallAirline" class="flex items-center mt-2"></div>
               </div>
             </div>
 
@@ -1475,17 +1471,22 @@
     };
 
     let lastRenderedFlightId = null;
-    const prevFlapStrings = { call: '', orig: '', dest: '' };
+    const prevFlapStrings = { call: '', flt: '', airline: '', orig: '', dest: '' };
 
-    function renderDotMatrix(text, litColor = '#e5a93c', prevText = null, animate = false) {
+    function renderDotMatrix(text, litColor = '#e5a93c', prevText = null, animate = false, size = 'auto') {
       const str = (text || '').toUpperCase();
       const prev = (prevText || str).toUpperCase();
-      const isAirportCode = str.length <= 3;
-      const sizeCls = isAirportCode
-        ? 'w-11 h-14 sm:w-14 sm:h-16 text-3xl sm:text-4xl'
-        : 'w-8 h-10 sm:w-10 sm:h-12 text-xl sm:text-2xl';
+      const isAirportCode = size === 'auto' && str.length <= 3;
+      const sizeCls = size === 'sm'
+        ? 'w-5 h-7 sm:w-6 sm:h-8 text-xs sm:text-sm'
+        : size === 'xs'
+          ? 'w-4 h-5 sm:w-5 sm:h-6 text-[11px] sm:text-xs'
+          : isAirportCode
+            ? 'w-11 h-14 sm:w-14 sm:h-16 text-3xl sm:text-4xl'
+            : 'w-8 h-10 sm:w-10 sm:h-12 text-xl sm:text-2xl';
+      const gapCls = size === 'xs' ? 'gap-0.5 flex-wrap' : size === 'sm' ? 'gap-0.5 sm:gap-1 flex-wrap' : 'gap-1 sm:gap-1.5';
 
-      return `<div class="flex items-center gap-1 sm:gap-1.5">${str.split('').map((ch, idx) => {
+      return `<div class="flex items-center ${gapCls}">${str.split('').map((ch, idx) => {
         const nextC = ch === ' ' ? '&nbsp;' : ch;
         const oldCh = prev[idx] || ' ';
         const prevC = oldCh === ' ' ? '&nbsp;' : oldCh;
@@ -1554,8 +1555,8 @@
         logoEl.innerHTML = getAirlineLogoSvg(f.call, f.color);
       }
       document.getElementById('wallCallsign').innerHTML = renderDotMatrix(f.call, theme.primary, prevFlapStrings.call || null, isNewFlight);
-      document.getElementById('wallFlightNum').textContent = f.flt;
-      document.getElementById('wallAirline').textContent = f.airline;
+      document.getElementById('wallFlightNum').innerHTML = renderDotMatrix(f.flt, theme.secondary, prevFlapStrings.flt || null, isNewFlight, 'sm');
+      document.getElementById('wallAirline').innerHTML = renderDotMatrix(f.airline, '#a8a29e', prevFlapStrings.airline || null, isNewFlight, 'xs');
 
       const alertEl = document.getElementById('wallAlertBadge');
       const isOverhead = dist <= overheadRadiusNm;
@@ -1592,6 +1593,8 @@
 
       if (isNewFlight) {
         prevFlapStrings.call = f.call;
+        prevFlapStrings.flt = f.flt;
+        prevFlapStrings.airline = f.airline;
         prevFlapStrings.orig = f.orig;
         prevFlapStrings.dest = f.dest;
       }
