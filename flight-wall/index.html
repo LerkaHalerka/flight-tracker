@@ -523,7 +523,7 @@
         <div class="flex items-center justify-between px-1 pb-2">
           <div class="flex items-center gap-2">
             <span class="retro-screw"></span>
-            <span class="font-mono-led text-[10px] tracking-[0.25em] text-amber-100/75 uppercase">SOLARI-MATRIX FW-74 // AVIONICS</span>
+            <span class="font-mono-led text-[10px] tracking-[0.25em] text-amber-100/75 uppercase">SOLARI-MATRIX FW-74 // REV 12.19</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="font-mono-led text-[10px] tracking-widest text-amber-200/80">PWR ●</span>
@@ -1325,6 +1325,34 @@
       return { dist, brg: Math.round(brg) };
     }
 
+    window.__resolvedLogoUrls = window.__resolvedLogoUrls || {};
+    window.__pendingLogos = window.__pendingLogos || {};
+
+    function resolveAirlineLogo(code, urls) {
+      if (!code || window.__resolvedLogoUrls[code] || window.__pendingLogos[code]) return;
+      window.__pendingLogos[code] = true;
+      let idx = 0;
+      const tryNext = () => {
+        if (idx >= urls.length) {
+          window.__resolvedLogoUrls[code] = 'NONE';
+          delete window.__pendingLogos[code];
+          return;
+        }
+        const url = urls[idx++];
+        const img = new Image();
+        img.onload = () => {
+          window.__resolvedLogoUrls[code] = url;
+          delete window.__pendingLogos[code];
+          document.querySelectorAll(`[data-logo-slot="${code}"]`).forEach(slot => {
+            slot.innerHTML = `<img src="${url}" alt="${code}" class="w-full h-full object-contain rounded bg-[#f2ede3] p-0.5" />`;
+          });
+        };
+        img.onerror = tryNext;
+        img.src = url;
+      };
+      tryNext();
+    }
+
     function getAirlineLogoSvg(callsign, color) {
       let code = (callsign || '').replace(/[0-9]/g, '').slice(0, 3).toUpperCase();
       const aliases = {
@@ -1339,6 +1367,12 @@
       const fallbackBadge = `<svg viewBox="0 0 32 32" class="w-full h-full"><rect x="3" y="5" width="26" height="22" rx="4" fill="#18181b" stroke="${badgeColor}" stroke-width="1.5"/><text x="16" y="19.5" text-anchor="middle" fill="${badgeColor}" font-size="9.5" font-weight="800" font-family="monospace">${badgeText}</text></svg>`;
 
       if (!code || code.length < 2) return fallbackBadge;
+
+      const cached = window.__resolvedLogoUrls[code];
+      if (cached === 'NONE') return fallbackBadge;
+      if (cached) {
+        return `<img src="${cached}" alt="${code}" class="w-full h-full object-contain rounded bg-[#f2ede3] p-0.5" />`;
+      }
 
       const icaoToIata = {
         // North America Mainline & Low-Cost
@@ -1382,27 +1416,20 @@
       };
       const iata = icaoToIata[code] || '';
       const urls = [
-        `https://soaringsymbols.org/api/airlines/${code}/icon.png?size=128`,
+        `https://soaringsymbols.org/api/airlines/${code}/icon.png?size=96`,
+        ...(iata ? [`https://soaringsymbols.org/api/airlines/${iata}/icon.png?size=96`] : []),
         `https://soaringsymbols.org/api/airlines/${code}/icon.svg`,
         `https://www.flightaware.com/images/airline_logos/90p/${code}.png`,
-        `https://raw.githubusercontent.com/sexym0nk3y/airline-logos/main/logos/${code}.png`
+        `https://raw.githubusercontent.com/sexym0nk3y/airline-logos/main/logos/${code}.png`,
+        ...(iata ? [
+          `https://pics.avs.io/200/200/${iata}.png`,
+          `https://images.daisycon.io/airline/?width=200&height=200&color=f2ede3&iata=${iata}`
+        ] : [])
       ];
-      if (iata) {
-        urls.push(`https://pics.avs.io/200/200/${iata}.png`);
-        urls.push(`https://images.daisycon.io/airline/?width=200&height=200&color=f2ede3&iata=${iata}`);
-      }
 
-      const primaryUrl = urls[0];
-      const altUrls = urls.slice(1).join('|');
+      resolveAirlineLogo(code, urls);
 
-      return `<div class="relative w-full h-full flex items-center justify-center">
-        <div class="w-full h-full flex items-center justify-center">${fallbackBadge}</div>
-        <img src="${primaryUrl}" alt="${code}" loading="lazy" referrerpolicy="no-referrer"
-          data-alts="${altUrls}" data-alt-idx="0"
-          class="hidden w-full h-full object-contain rounded bg-[#f2ede3] p-0.5"
-          onload="this.classList.remove('hidden'); if(this.previousElementSibling) this.previousElementSibling.style.display='none';"
-          onerror="const alts=(this.dataset.alts||'').split('|').filter(Boolean); const i=Number(this.dataset.altIdx||0); if(i<alts.length){this.dataset.altIdx=String(i+1); this.src=alts[i];}else{this.style.display='none';}" />
-      </div>`;
+      return `<div data-logo-slot="${code}" class="w-full h-full flex items-center justify-center">${fallbackBadge}</div>`;
     }
 
     // Classic 5x7 Dot-Matrix LED Font (ciferblat / departure board style)
@@ -1521,7 +1548,11 @@
 
       document.getElementById('wallAirlineStripe').style.backgroundColor = f.color;
       document.getElementById('wallAirlineStripe').style.boxShadow = 'none';
-      document.getElementById('wallAirlineLogo').innerHTML = getAirlineLogoSvg(f.call, f.color);
+      const logoEl = document.getElementById('wallAirlineLogo');
+      if (logoEl.dataset.call !== f.call || !logoEl.innerHTML) {
+        logoEl.dataset.call = f.call;
+        logoEl.innerHTML = getAirlineLogoSvg(f.call, f.color);
+      }
       document.getElementById('wallCallsign').innerHTML = renderDotMatrix(f.call, theme.primary, prevFlapStrings.call || null, isNewFlight);
       document.getElementById('wallFlightNum').textContent = f.flt;
       document.getElementById('wallAirline').textContent = f.airline;
