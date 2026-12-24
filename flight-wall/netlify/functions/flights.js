@@ -28,7 +28,7 @@ async function lookupRoute(callsign) {
   try {
     const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(clean)}`, {
       headers: { 'User-Agent': 'FlightWallRetro/1.0' },
-      signal: AbortSignal.timeout(3500)
+      signal: AbortSignal.timeout(2000)
     });
     if (!res.ok) return null;
     const json = await res.json();
@@ -58,35 +58,46 @@ exports.handler = async (event) => {
   const radius = Math.min(100, Math.max(5, parseFloat(params.radius) || 30));
 
   try {
-    let res = await fetch(`https://api.airplanes.live/v2/point/${lat}/${lon}/${radius}`, {
-      headers: { 'User-Agent': 'FlightWallRetro/1.0' },
-      signal: AbortSignal.timeout(6000)
-    }).catch(() => null);
-
-    if (!res || !res.ok) {
-      res = await fetch(`https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`, {
+    const upstreams = [
+      `https://api.airplanes.live/v2/point/${lat}/${lon}/${radius}`,
+      `https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`,
+      `https://api.adsb.fi/v2/lat/${lat}/lon/${lon}/dist/${radius}`
+    ];
+    let res = null;
+    let lastStatus = 0;
+    for (const url of upstreams) {
+      const attempt = await fetch(url, {
         headers: { 'User-Agent': 'FlightWallRetro/1.0' },
-        signal: AbortSignal.timeout(6000)
-      });
+        signal: AbortSignal.timeout(4500)
+      }).catch(() => null);
+      if (attempt && attempt.ok) {
+        res = attempt;
+        break;
+      }
+      if (attempt) lastStatus = attempt.status;
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res) throw new Error(lastStatus ? `HTTP ${lastStatus}` : 'Upstream ADS-B timeout');
     const data = await res.json();
 
     const withDist = (data.ac || [])
       .filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
-      .slice(0, 40)
       .map(a => {
         const { x, y } = latLonToNm(lat, lon, a.lat, a.lon);
         return { a, x, y, dist: Math.hypot(x, y) };
       })
-      .sort((p, q) => p.dist - q.dist);
+      .sort((p, q) => p.dist - q.dist)
+      .slice(0, 40);
 
     const flights = await Promise.all(
       withDist.map(async ({ a, x, y }, idx) => {
         const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
         const prefix = call.replace(/[0-9]/g, '').slice(0, 3);
-        const route = idx < 15 ? await lookupRoute(call) : null;
-        const speed = typeof a.gs === 'number' ? Math.round(a.gs) : 0;
+        const route = idx < 8 ? await lookupRoute(call) : null;
+        const onGround = a.alt_baro === 'ground';
+        const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
+        const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
+        const heading = typeof a.track === 'number' ? Math.round(a.track) : (typeof a.true_heading === 'number' ? Math.round(a.true_heading) : (typeof a.mag_heading === 'number' ? Math.round(a.mag_heading) : 0));
+        const vs = typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : (typeof a.geom_rate === 'number' ? Math.round(a.geom_rate) : 0);
 
         let progress = 50;
         let etaMins = 0;
@@ -120,10 +131,11 @@ exports.handler = async (event) => {
           reg: (a.r || a.hex || '---').toUpperCase(),
           x,
           y,
-          heading: typeof a.track === 'number' ? Math.round(a.track) : 0,
+          heading,
           speed,
-          alt: typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : 0,
-          vs: typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : 0,
+          alt,
+          vs,
+          onGround,
           squawk: a.squawk || '----',
           hex: (a.hex || '').toUpperCase(),
           category: a.category || '',

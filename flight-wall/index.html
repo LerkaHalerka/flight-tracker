@@ -350,16 +350,12 @@
         </button>
       </div>
 
-      <!-- Right: Hub, Range, Sound, Fullscreen & Settings -->
+      <!-- Right: Refresh, Range, Sound, Fullscreen & Settings -->
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <select id="hubSelect" onchange="changeHub(this.value)" aria-label="Select airspace hub"
-          class="font-mono-led text-xs bg-[#0d121a] text-slate-200 border border-slate-700/80 rounded-md px-2 py-1.5 focus:outline-none focus:border-amber-500/60">
-          <option value="LAX">LAX · Los Angeles</option>
-          <option value="JFK">JFK · New York</option>
-          <option value="ORD">ORD · Chicago</option>
-          <option value="LHR">LHR · London</option>
-          <option value="SFO">SFO · San Francisco</option>
-        </select>
+        <button onclick="pollLiveFlights()" title="Refresh Live Traffic"
+          class="font-mono-led text-xs bg-[#0d121a] hover:bg-slate-800 text-emerald-400 border border-slate-700/80 rounded-md px-2.5 py-1.5 transition-colors">
+          ↻ LIVE
+        </button>
 
         <select id="rangeSelect" onchange="changeRange(Number(this.value))" aria-label="Select radar range"
           class="font-mono-led text-xs bg-[#0d121a] text-slate-200 border border-slate-700/80 rounded-md px-2 py-1.5 focus:outline-none focus:border-amber-500/60">
@@ -415,26 +411,17 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-slate-400 mb-1">DATA SOURCE</label>
-            <select id="inputDataMode" class="w-full bg-[#05070a] border border-slate-700 rounded px-2.5 py-2 text-slate-100">
-              <option value="sim" selected>Simulated Airspace</option>
-              <option value="live">Live ADS-B (/api/flights)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-slate-400 mb-1">UNITS</label>
-            <select id="inputUnits" class="w-full bg-[#05070a] border border-slate-700 rounded px-2.5 py-2 text-slate-100">
-              <option value="imperial" selected>NM / FT / KTS</option>
-              <option value="metric">KM / M / KPH</option>
-            </select>
-          </div>
+        <div>
+          <label class="block text-slate-400 mb-1">UNITS</label>
+          <select id="inputUnits" class="w-full bg-[#05070a] border border-slate-700 rounded px-2.5 py-2 text-slate-100">
+            <option value="imperial" selected>NM / FT / KTS</option>
+            <option value="metric">KM / M / KPH</option>
+          </select>
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="text-slate-400">HOME COORDINATES (LIVE MODE)</label>
+            <label class="text-slate-400">HOME COORDINATES</label>
             <button type="button" onclick="useBrowserLocation()" class="text-amber-400 hover:text-amber-300 underline">USE MY LOCATION</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -820,76 +807,11 @@
   </main>
 
   <script>
-    // ==================== AIRSPACE & SIMULATION DATA ====================
-    const HUBS = {
-      LAX: {
-        code: 'LAX', name: 'Los Angeles', tracon: 'SOCAL TRACON (LAX)',
-        runways: [{ angle: 70, label: '07L/25R' }, { angle: 70, label: '06R/24L', offset: 0.04 }],
-        routes: [
-          { call: 'DAL412', flt: 'DL 412', airline: 'Delta Air Lines', color: '#e11d48', orig: 'LAX', origCity: 'Los Angeles, US', dest: 'JFK', destCity: 'New York, US', ac: 'Boeing 767-300ER', icao: 'B763', reg: 'N175DZ' },
-          { call: 'UAL839', flt: 'UA 839', airline: 'United Airlines', color: '#38bdf8', orig: 'LAX', origCity: 'Los Angeles, US', dest: 'SYD', destCity: 'Sydney, AU', ac: 'Boeing 787-9 Dreamliner', icao: 'B789', reg: 'N29981' },
-          { call: 'SWA1904', flt: 'WN 1904', airline: 'Southwest Airlines', color: '#f59e0b', orig: 'OAK', origCity: 'Oakland, US', dest: 'LAX', destCity: 'Los Angeles, US', ac: 'Boeing 737 MAX 8', icao: 'B38M', reg: 'N8712L' },
-          { call: 'ASA402', flt: 'AS 402', airline: 'Alaska Airlines', color: '#10b981', orig: 'SEA', origCity: 'Seattle, US', dest: 'LAX', destCity: 'Los Angeles, US', ac: 'Boeing 737-900ER', icao: 'B739', reg: 'N284AK' },
-          { call: 'AAL245', flt: 'AA 245', airline: 'American Airlines', color: '#94a3b8', orig: 'DFW', origCity: 'Dallas, US', dest: 'LAX', destCity: 'Los Angeles, US', ac: 'Airbus A321neo', icao: 'A21N', reg: 'N412AN' },
-          { call: 'BAW268', flt: 'BA 268', airline: 'British Airways', color: '#60a5fa', orig: 'LAX', origCity: 'Los Angeles, US', dest: 'LHR', destCity: 'London, UK', ac: 'Airbus A350-1000', icao: 'A35K', reg: 'G-XWBA' },
-          { call: 'QFA12', flt: 'QF 12', airline: 'Qantas', color: '#ef4444', orig: 'LAX', origCity: 'Los Angeles, US', dest: 'MEL', destCity: 'Melbourne, AU', ac: 'Airbus A380-800', icao: 'A388', reg: 'VH-OQG' },
-          { call: 'JBU524', flt: 'B6 524', airline: 'JetBlue Airways', color: '#0284c7', orig: 'BOS', origCity: 'Boston, US', dest: 'LAX', destCity: 'Los Angeles, US', ac: 'Airbus A321LR', icao: 'A21N', reg: 'N4022J' }
-        ]
-      },
-      JFK: {
-        code: 'JFK', name: 'New York', tracon: 'NY TRACON (N90)',
-        runways: [{ angle: 44, label: '04L/22R' }, { angle: 134, label: '13R/31L' }],
-        routes: [
-          { call: 'BAW178', flt: 'BA 178', airline: 'British Airways', color: '#60a5fa', orig: 'JFK', origCity: 'New York, US', dest: 'LHR', destCity: 'London, UK', ac: 'Boeing 777-300ER', icao: 'B77W', reg: 'G-STBF' },
-          { call: 'DAL44', flt: 'DL 44', airline: 'Delta Air Lines', color: '#e11d48', orig: 'JFK', origCity: 'New York, US', dest: 'DUB', destCity: 'Dublin, IE', ac: 'Boeing 767-400ER', icao: 'B764', reg: 'N831MH' },
-          { call: 'JBU615', flt: 'B6 615', airline: 'JetBlue Airways', color: '#0284c7', orig: 'JFK', origCity: 'New York, US', dest: 'SFO', destCity: 'San Francisco, US', ac: 'Airbus A321neo', icao: 'A21N', reg: 'N2102J' },
-          { call: 'AFR007', flt: 'AF 7', airline: 'Air France', color: '#3b82f6', orig: 'JFK', origCity: 'New York, US', dest: 'CDG', destCity: 'Paris, FR', ac: 'Boeing 777-300ER', icao: 'B77W', reg: 'F-GZNE' },
-          { call: 'AAL106', flt: 'AA 106', airline: 'American Airlines', color: '#94a3b8', orig: 'JFK', origCity: 'New York, US', dest: 'LHR', destCity: 'London, UK', ac: 'Boeing 777-300ER', icao: 'B77W', reg: 'N724AN' },
-          { call: 'UAE204', flt: 'EK 204', airline: 'Emirates', color: '#dc2626', orig: 'JFK', origCity: 'New York, US', dest: 'DXB', destCity: 'Dubai, AE', ac: 'Airbus A380-800', icao: 'A388', reg: 'A6-EEU' },
-          { call: 'UAL1420', flt: 'UA 1420', airline: 'United Airlines', color: '#38bdf8', orig: 'ORD', origCity: 'Chicago, US', dest: 'EWR', destCity: 'Newark, US', ac: 'Boeing 737-800', icao: 'B738', reg: 'N76519' }
-        ]
-      },
-      ORD: {
-        code: 'ORD', name: 'Chicago', tracon: 'CHICAGO TRACON (C90)',
-        runways: [{ angle: 90, label: '09L/27R' }, { angle: 90, label: '10C/28C', offset: 0.05 }],
-        routes: [
-          { call: 'UAL218', flt: 'UA 218', airline: 'United Airlines', color: '#38bdf8', orig: 'ORD', origCity: 'Chicago, US', dest: 'DEN', destCity: 'Denver, US', ac: 'Boeing 757-300', icao: 'B753', reg: 'N57869' },
-          { call: 'AAL1554', flt: 'AA 1554', airline: 'American Airlines', color: '#94a3b8', orig: 'ORD', origCity: 'Chicago, US', dest: 'MIA', destCity: 'Miami, US', ac: 'Boeing 737 MAX 8', icao: 'B38M', reg: 'N324RA' },
-          { call: 'DAL982', flt: 'DL 982', airline: 'Delta Air Lines', color: '#e11d48', orig: 'MSP', origCity: 'Minneapolis, US', dest: 'ATL', destCity: 'Atlanta, US', ac: 'Airbus A321-200', icao: 'A321', reg: 'N361DN' },
-          { call: 'DLH431', flt: 'LH 431', airline: 'Lufthansa', color: '#eab308', orig: 'ORD', origCity: 'Chicago, US', dest: 'FRA', destCity: 'Frankfurt, DE', ac: 'Boeing 747-8i', icao: 'B748', reg: 'D-ABYT' },
-          { call: 'SWA411', flt: 'WN 411', airline: 'Southwest Airlines', color: '#f59e0b', orig: 'MDW', origCity: 'Chicago Midway, US', dest: 'PHX', destCity: 'Phoenix, US', ac: 'Boeing 737-800', icao: 'B738', reg: 'N8642E' },
-          { call: 'ANA11', flt: 'NH 11', airline: 'All Nippon Airways', color: '#2563eb', orig: 'ORD', origCity: 'Chicago, US', dest: 'HND', destCity: 'Tokyo, JP', ac: 'Boeing 777-300ER', icao: 'B77W', reg: 'JA795A' }
-        ]
-      },
-      LHR: {
-        code: 'LHR', name: 'London', tracon: 'LONDON TERMINAL (LHR)',
-        runways: [{ angle: 90, label: '09L/27R' }, { angle: 90, label: '09R/27L', offset: 0.04 }],
-        routes: [
-          { call: 'BAW117', flt: 'BA 117', airline: 'British Airways', color: '#60a5fa', orig: 'LHR', origCity: 'London, UK', dest: 'JFK', destCity: 'New York, US', ac: 'Boeing 777-200ER', icao: 'B772', reg: 'G-YMMG' },
-          { call: 'VIR3', flt: 'VS 3', airline: 'Virgin Atlantic', color: '#e11d48', orig: 'LHR', origCity: 'London, UK', dest: 'JFK', destCity: 'New York, US', ac: 'Airbus A350-1000', icao: 'A35K', reg: 'G-VLUX' },
-          { call: 'DLH905', flt: 'LH 905', airline: 'Lufthansa', color: '#eab308', orig: 'LHR', origCity: 'London, UK', dest: 'FRA', destCity: 'Frankfurt, DE', ac: 'Airbus A320neo', icao: 'A20N', reg: 'D-AINJ' },
-          { call: 'EZY8412', flt: 'U2 8412', airline: 'easyJet', color: '#f97316', orig: 'LGW', origCity: 'London Gatwick, UK', dest: 'GVA', destCity: 'Geneva, CH', ac: 'Airbus A320', icao: 'A320', reg: 'G-EZOA' },
-          { call: 'SIA317', flt: 'SQ 317', airline: 'Singapore Airlines', color: '#facc15', orig: 'LHR', origCity: 'London, UK', dest: 'SIN', destCity: 'Singapore, SG', ac: 'Airbus A380-800', icao: 'A388', reg: '9V-SKQ' },
-          { call: 'QTR4', flt: 'QR 4', airline: 'Qatar Airways', color: '#be123c', orig: 'LHR', origCity: 'London, UK', dest: 'DOH', destCity: 'Doha, QA', ac: 'Airbus A380-800', icao: 'A388', reg: 'A7-APC' }
-        ]
-      },
-      SFO: {
-        code: 'SFO', name: 'San Francisco', tracon: 'NORCAL TRACON (NCT)',
-        runways: [{ angle: 104, label: '10L/28R' }, { angle: 14, label: '01R/19L' }],
-        routes: [
-          { call: 'UAL863', flt: 'UA 863', airline: 'United Airlines', color: '#38bdf8', orig: 'SFO', origCity: 'San Francisco, US', dest: 'SYD', destCity: 'Sydney, AU', ac: 'Boeing 777-300ER', icao: 'B77W', reg: 'N2341U' },
-          { call: 'ASA1214', flt: 'AS 1214', airline: 'Alaska Airlines', color: '#10b981', orig: 'PDX', origCity: 'Portland, US', dest: 'SFO', destCity: 'San Francisco, US', ac: 'Boeing 737-900', icao: 'B739', reg: 'N318AS' },
-          { call: 'SWA2811', flt: 'WN 2811', airline: 'Southwest Airlines', color: '#f59e0b', orig: 'OAK', origCity: 'Oakland, US', dest: 'SAN', destCity: 'San Diego, US', ac: 'Boeing 737-700', icao: 'B737', reg: 'N7814B' },
-          { call: 'DAL742', flt: 'DL 742', airline: 'Delta Air Lines', color: '#e11d48', orig: 'SFO', origCity: 'San Francisco, US', dest: 'ATL', destCity: 'Atlanta, US', ac: 'Boeing 757-200', icao: 'B752', reg: 'N6715C' },
-          { call: 'JAL1', flt: 'JL 1', airline: 'Japan Airlines', color: '#ef4444', orig: 'SFO', origCity: 'San Francisco, US', dest: 'HND', destCity: 'Tokyo, JP', ac: 'Boeing 777-300ER', icao: 'B77W', reg: 'JA738J' },
-          { call: 'KLM606', flt: 'KL 606', airline: 'KLM', color: '#0ea5e9', orig: 'SFO', origCity: 'San Francisco, US', dest: 'AMS', destCity: 'Amsterdam, NL', ac: 'Boeing 787-10', icao: 'B78X', reg: 'PH-BKA' }
-        ]
-      }
-    };
+    // ==================== LIVE AIRSPACE CONFIGURATION ====================
+    const SECTOR_RUNWAYS = [{ angle: 70 }, { angle: 160 }];
 
     // ==================== STATE ====================
     let currentView = 'wall'; // 'wall' | 'radar'
-    let currentHub = 'LAX';
     let radarRangeNm = 30;
     let flights = [];
     let selectedFlightId = null;
@@ -929,7 +851,7 @@
     };
 
     // Live ADS-B mode state
-    let dataMode = 'sim'; // 'sim' | 'live'
+    let dataMode = 'live';
     let homeLat = 33.9416;
     let homeLon = -118.4085;
     let livePollTimer = null;
@@ -1115,47 +1037,51 @@
       updateAllUI();
     }
 
-    async function fetchDirectAdsbLol() {
-      const url = `https://api.adsb.lol/v2/point/${homeLat}/${homeLon}/${radarRangeNm}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('adsb.lol HTTP ' + res.status);
+    async function fetchDirectAdsbV2(url, sourceLabel) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5500) });
+      if (!res.ok) throw new Error(`${sourceLabel} HTTP ${res.status}`);
       const data = await res.json();
       const acList = (data.ac || []).filter(a => typeof a.lat === 'number' && typeof a.lon === 'number');
       const prevTrails = new Map(flights.map(f => [f.id, f.trail || []]));
 
-      flights = acList.slice(0, 14).map((a, idx) => {
-        const id = (a.hex || `ADL${idx}`).toUpperCase();
-        const call = (a.flight || a.r || id).trim().toUpperCase();
-        const y = (a.lat - homeLat) * 60;
-        const x = (a.lon - homeLon) * 60 * Math.cos((homeLat * Math.PI) / 180);
-        const alt = typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : 0;
-        const speed = typeof a.gs === 'number' ? Math.round(a.gs) : 0;
-        const heading = typeof a.track === 'number' ? Math.round(a.track) : 0;
-        const vs = typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : 0;
-        const trail = prevTrails.get(id) || [];
-        trail.unshift({ x, y });
-        if (trail.length > 6) trail.pop();
-        return {
-          id,
-          call,
-          flt: call,
-          airline: a.ownOp || 'Live ADS-B',
-          color: '#ffaa00',
-          orig: '---',
-          origCity: 'LIVE ADS-B',
-          dest: '---',
-          destCity: 'ADSB.LOL',
-          ac: a.desc || a.t || 'Aircraft',
-          icao: (a.t || 'UNKN').toUpperCase(),
-          reg: (a.r || id).toUpperCase(),
-          x, y, heading, speed, alt, vs,
-          squawk: a.squawk || '----',
-          progress: 50,
-          etaMins: 0,
-          trail,
-          lastPingTime: 0
-        };
-      });
+      flights = acList
+        .map((a, idx) => {
+          const id = (a.hex || `ADL${idx}`).toUpperCase();
+          const call = (a.flight || a.r || id).trim().toUpperCase();
+          const y = (a.lat - homeLat) * 60;
+          const x = (a.lon - homeLon) * 60 * Math.cos((homeLat * Math.PI) / 180);
+          const onGround = a.alt_baro === 'ground';
+          const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
+          const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
+          const heading = typeof a.track === 'number' ? Math.round(a.track) : (typeof a.true_heading === 'number' ? Math.round(a.true_heading) : (typeof a.mag_heading === 'number' ? Math.round(a.mag_heading) : 0));
+          const vs = typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : (typeof a.geom_rate === 'number' ? Math.round(a.geom_rate) : 0);
+          const trail = prevTrails.get(id) || [];
+          trail.unshift({ x, y });
+          if (trail.length > 6) trail.pop();
+          return {
+            id,
+            call,
+            flt: call,
+            airline: a.ownOp || 'Live ADS-B',
+            color: '#ffaa00',
+            orig: '---',
+            origCity: 'LIVE ADS-B',
+            dest: '---',
+            destCity: sourceLabel,
+            ac: a.desc || a.t || 'Aircraft',
+            icao: (a.t || 'UNKN').toUpperCase(),
+            reg: (a.r || id).toUpperCase(),
+            x, y, heading, speed, alt, vs, onGround,
+            squawk: a.squawk || '----',
+            progress: 50,
+            etaMins: 0,
+            trail,
+            lastPingTime: 0
+          };
+        })
+        .filter(f => !hideGround || (!f.onGround && !(f.speed < 40 && f.alt < 300)))
+        .sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))
+        .slice(0, 40);
 
       if (!flights.some(f => f.id === selectedFlightId)) {
         selectedFlightId = flights[0]?.id || null;
@@ -1165,32 +1091,39 @@
     }
 
     function showLiveBlockedState(reason) {
-      flights = [];
+      if (flights.length > 0) {
+        document.getElementById('hubBadge').textContent = 'RETRY';
+        return;
+      }
       selectedFlightId = null;
       document.getElementById('hubBadge').textContent = 'NO API';
       document.getElementById('activeCount').textContent = '0';
-      document.getElementById('wallCallsign').innerHTML = renderDotMatrix('NO API', '#fb7185', 'rgba(251,113,133,0.6)');
-      document.getElementById('wallAirline').textContent = reason || 'LIVE BLOCKED IN CHAT PREVIEW — OPEN INDEX.HTML IN YOUR BROWSER OR RUN SERVER.JS';
-      document.getElementById('wallOriginCode').innerHTML = renderDotMatrix('---', '#fef3c7', 'rgba(254,243,199,0.4)');
-      document.getElementById('wallDestCode').innerHTML = renderDotMatrix('---', '#fef3c7', 'rgba(254,243,199,0.4)');
+      document.getElementById('wallCallsign').innerHTML = renderDotMatrix('NO API', '#fb7185', null, false);
+      document.getElementById('wallFlightNum').innerHTML = '';
+      document.getElementById('wallAirline').innerHTML = `<span class="font-mono-led text-xs text-rose-300/90 uppercase tracking-wider">${reason || 'LIVE FEED UNAVAILABLE — CLICK ↻ LIVE TO RETRY'}</span>`;
+      document.getElementById('wallOriginCode').innerHTML = renderDotMatrix('---', '#fef3c7', null, false);
+      document.getElementById('wallDestCode').innerHTML = renderDotMatrix('---', '#fef3c7', null, false);
       document.getElementById('wallQueueGrid').innerHTML = '';
     }
 
     async function pollLiveFlights() {
-      if (dataMode !== 'live') return;
-      let err1 = '', err2 = '', err3 = '';
+      const errors = [];
       try {
-        const res = await fetch(`/api/flights?lat=${homeLat}&lon=${homeLon}&radius=${radarRangeNm}`);
+        const res = await fetch(`/api/flights?lat=${homeLat}&lon=${homeLon}&radius=${radarRangeNm}`, {
+          signal: AbortSignal.timeout(8500)
+        });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         if (data.ok && Array.isArray(data.flights)) {
           const prevTrails = new Map(flights.map(f => [f.id, f.trail || []]));
-          flights = data.flights.map(f => {
-            const trail = prevTrails.get(f.id) || [];
-            trail.unshift({ x: f.x, y: f.y });
-            if (trail.length > 6) trail.pop();
-            return { ...f, trail, lastPingTime: 0 };
-          });
+          flights = data.flights
+            .map(f => {
+              const trail = prevTrails.get(f.id) || [];
+              trail.unshift({ x: f.x, y: f.y });
+              if (trail.length > 6) trail.pop();
+              return { ...f, trail, lastPingTime: 0 };
+            })
+            .filter(f => !hideGround || (!f.onGround && !(f.speed < 40 && f.alt < 300)));
           if (!flights.some(f => f.id === selectedFlightId)) {
             selectedFlightId = flights[0]?.id || null;
           }
@@ -1200,18 +1133,28 @@
         }
         throw new Error(data.error || 'No flight payload');
       } catch (e1) {
-        err1 = e1?.message || 'err';
+        errors.push(`/api: ${e1?.message || 'err'}`);
+      }
+
+      const directSources = [
+        { url: `https://api.adsb.lol/v2/point/${homeLat}/${homeLon}/${radarRangeNm}`, label: 'ADSB.LOL' },
+        { url: `https://api.airplanes.live/v2/point/${homeLat}/${homeLon}/${radarRangeNm}`, label: 'AIRPLANES.LIVE' },
+        { url: `https://api.adsb.fi/v2/lat/${homeLat}/lon/${homeLon}/dist/${radarRangeNm}`, label: 'ADSB.FI' }
+      ];
+      for (const src of directSources) {
         try {
-          await fetchDirectAdsbLol();
-        } catch (e2) {
-          err2 = e2?.message || 'err';
-          try {
-            await fetchDirectOpenSky();
-          } catch (e3) {
-            err3 = e3?.message || 'err';
-            showLiveBlockedState(`LIVE ERR · /api: ${err1} · adsb: ${err2} · osk: ${err3}`);
-          }
+          await fetchDirectAdsbV2(src.url, src.label);
+          return;
+        } catch (err) {
+          errors.push(`${src.label}: ${err?.message || 'err'}`);
         }
+      }
+
+      try {
+        await fetchDirectOpenSky();
+      } catch (eOsk) {
+        errors.push(`OSK: ${eOsk?.message || 'err'}`);
+        showLiveBlockedState(`LIVE ERR · ${errors.slice(0, 2).join(' · ')}`);
       }
     }
 
@@ -1223,68 +1166,15 @@
       });
     }
 
-    // ==================== FLIGHT GENERATION & PHYSICS ====================
-    function initFlightsForHub(hubKey) {
-      if (dataMode === 'live') {
-        pollLiveFlights();
-        return;
-      }
-      const hub = HUBS[hubKey];
-      flights = hub.routes.map((r, idx) => {
-        const angle = Math.random() * Math.PI * 2;
-        const dist = (0.12 + Math.random() * 0.78) * radarRangeNm;
-        const x = Math.cos(angle) * dist; // NM East (+) / West (-)
-        const y = Math.sin(angle) * dist; // NM North (+) / South (-)
-        const heading = Math.floor(Math.random() * 360);
-        const speed = 240 + Math.floor(Math.random() * 280);
-        const alt = 4500 + Math.floor(Math.random() * 335) * 100;
-        const vsChoices = [-1400, -800, 0, 0, 900, 1600];
-        const vs = vsChoices[idx % vsChoices.length];
-
-        return {
-          ...r,
-          id: `${r.call}-${idx}`,
-          x,
-          y,
-          heading,
-          speed,
-          alt,
-          vs,
-          squawk: randomSquawk(),
-          progress: 12 + Math.floor(Math.random() * 76),
-          etaMins: 25 + Math.floor(Math.random() * 260),
-          trail: [],
-          lastPingTime: 0
-        };
-      });
-
-      selectedFlightId = flights[0]?.id || null;
-      lastCycleTime = Date.now();
-      updateAllUI();
-    }
-
+    // ==================== LIVE DEAD-RECKONING & CYCLING ====================
     function stepSimulation(dtSec) {
-      // 1x real-time dead reckoning in live mode, 4x in simulation mode
-      const simScale = dataMode === 'live' ? 1.0 : 4.0;
-
       for (const f of flights) {
-        const hdgRad = (90 - f.heading) * (Math.PI / 180);
-        const nmPerSec = (f.speed / 3600) * simScale;
-
-        f.x += Math.cos(hdgRad) * nmPerSec * dtSec;
-        f.y += Math.sin(hdgRad) * nmPerSec * dtSec;
-
-        // Vertical speed
-        f.alt += (f.vs / 60) * dtSec * simScale;
-        if (f.alt > 41000) { f.alt = 41000; f.vs = 0; }
-        if (f.alt < 2200) { f.alt = 2200; f.vs = 1100; }
-
-        // Wrap aircraft around sector edge if it flies beyond 1.05x range
-        const dist = Math.hypot(f.x, f.y);
-        if (dist > radarRangeNm * 1.05) {
-          f.x = -f.x * 0.92;
-          f.y = -f.y * 0.92;
-          f.trail = [];
+        if (!f.onGround && f.speed >= 40) {
+          const hdgRad = (90 - f.heading) * (Math.PI / 180);
+          const nmPerSec = f.speed / 3600;
+          f.x += Math.cos(hdgRad) * nmPerSec * dtSec;
+          f.y += Math.sin(hdgRad) * nmPerSec * dtSec;
+          f.alt = Math.max(0, f.alt + (f.vs / 60) * dtSec);
         }
 
         // Record trail every ~1.2 seconds
@@ -1711,8 +1601,8 @@
 
     function updateAllUI() {
       document.getElementById('activeCount').textContent = flights.length;
-      document.getElementById('hubBadge').textContent = dataMode === 'live' ? 'LIVE' : currentHub;
-      document.getElementById('radarStationLabel').textContent = dataMode === 'live' ? `LIVE (${homeLat.toFixed(2)}, ${homeLon.toFixed(2)})` : HUBS[currentHub].tracon;
+      document.getElementById('hubBadge').textContent = 'LIVE';
+      document.getElementById('radarStationLabel').textContent = `LIVE (${homeLat.toFixed(2)}, ${homeLon.toFixed(2)})`;
       document.getElementById('radarRangeLabel').textContent = `${radarRangeNm} NM`;
       document.getElementById('radarRingStep').textContent = `${Math.round(radarRangeNm / 3)} NM`;
 
@@ -1831,11 +1721,10 @@
           }
         }
 
-        // Center Airport Runways
-        const hub = HUBS[currentHub];
+        // Center Airport / Sector Crosshairs
         ctx.strokeStyle = 'rgba(51, 255, 119, 0.75)';
         ctx.lineWidth = 2;
-        for (const rw of hub.runways) {
+        for (const rw of SECTOR_RUNWAYS) {
           const rwRad = (rw.angle - 90) * (Math.PI / 180);
           const len = 10;
           const ox = (rw.offset || 0) * radius;
@@ -2145,17 +2034,10 @@
       }
     }
 
-    function changeHub(hub) {
-      currentHub = hub;
-      saveConfigToStorage();
-      initFlightsForHub(hub);
-    }
-
     function changeRange(rng) {
       radarRangeNm = rng;
       saveConfigToStorage();
-      if (dataMode === 'live') pollLiveFlights();
-      else updateAllUI();
+      pollLiveFlights();
     }
 
     function toggleSettings() {
@@ -2169,10 +2051,8 @@
           stationName: document.getElementById('stationTitle').textContent,
           dedicationPlate,
           radarCalibrated,
-          dataMode,
           homeLat,
           homeLon,
-          currentHub,
           radarRangeNm,
           cycleIntervalSec,
           units,
@@ -2216,10 +2096,6 @@
           document.getElementById('radarCalibratedText').textContent = radarCalibrated;
           document.getElementById('inputRadarCalibrated').value = radarCalibrated;
         }
-        if (cfg.dataMode) {
-          dataMode = cfg.dataMode;
-          document.getElementById('inputDataMode').value = dataMode;
-        }
         if (typeof cfg.homeLat === 'number') {
           homeLat = cfg.homeLat;
           document.getElementById('inputLat').value = homeLat;
@@ -2227,10 +2103,6 @@
         if (typeof cfg.homeLon === 'number') {
           homeLon = cfg.homeLon;
           document.getElementById('inputLon').value = homeLon;
-        }
-        if (cfg.currentHub && HUBS[cfg.currentHub]) {
-          currentHub = cfg.currentHub;
-          document.getElementById('hubSelect').value = currentHub;
         }
         if (cfg.radarRangeNm) {
           radarRangeNm = cfg.radarRangeNm;
@@ -2287,7 +2159,6 @@
       radarCalibrated = (document.getElementById('inputRadarCalibrated').value.trim() || 'CALIBRATED 1974').toUpperCase();
       document.getElementById('radarCalibratedText').textContent = radarCalibrated;
 
-      dataMode = document.getElementById('inputDataMode').value;
       homeLat = parseFloat(document.getElementById('inputLat').value) || 33.9416;
       homeLon = parseFloat(document.getElementById('inputLon').value) || -118.4085;
       cycleIntervalSec = Number(document.getElementById('inputCycleSec').value);
@@ -2309,12 +2180,8 @@
         livePollTimer = null;
       }
 
-      if (dataMode === 'live') {
-        pollLiveFlights();
-        livePollTimer = setInterval(pollLiveFlights, liveRefreshSec * 1000);
-      } else {
-        initFlightsForHub(currentHub);
-      }
+      pollLiveFlights();
+      livePollTimer = setInterval(pollLiveFlights, liveRefreshSec * 1000);
 
       updatePinUI();
       updateAllUI();
@@ -2353,12 +2220,8 @@
     updatePinUI();
     resetToolbarHideTimer();
     requestWakeLock();
-    if (dataMode === 'live') {
-      pollLiveFlights();
-      livePollTimer = setInterval(pollLiveFlights, liveRefreshSec * 1000);
-    } else {
-      initFlightsForHub(currentHub);
-    }
+    pollLiveFlights();
+    livePollTimer = setInterval(pollLiveFlights, liveRefreshSec * 1000);
     resizeRadarCanvas();
     requestAnimationFrame(drawRadar);
   </script>
