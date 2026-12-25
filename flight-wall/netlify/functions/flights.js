@@ -22,6 +22,52 @@ function haversineNm(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function bearingDeg(lat1, lon1, lat2, lon2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function isRoutePlausible(route, lat, lon, alt, speed, heading, onGround) {
+  if (!route || route.orig === '---' || route.dest === '---') return false;
+  if (route.origLat == null || route.origLon == null || route.destLat == null || route.destLon == null) return false;
+  if (typeof lat !== 'number' || typeof lon !== 'number') return false;
+
+  const R = 3440.065;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const totalNm = haversineNm(route.origLat, route.origLon, route.destLat, route.destLon);
+  const dOrig = haversineNm(route.origLat, route.origLon, lat, lon);
+  const dDest = haversineNm(lat, lon, route.destLat, route.destLon);
+
+  if (totalNm < 5) return dOrig < 60;
+
+  const detourNm = dOrig + dDest - totalNm;
+  const maxDetour = Math.max(80, Math.min(250, totalNm * 0.25));
+  if (detourNm > maxDetour) return false;
+  if (dOrig > totalNm + 80 || dDest > totalNm + 80) return false;
+
+  const d13 = dOrig / R;
+  const brg13 = toRad(bearingDeg(route.origLat, route.origLon, lat, lon));
+  const brg12 = toRad(bearingDeg(route.origLat, route.origLon, route.destLat, route.destLon));
+  const xtdNm = Math.abs(Math.asin(Math.sin(d13) * Math.sin(brg13 - brg12)) * R);
+  const maxXtd = Math.max(60, Math.min(220, totalNm * 0.15));
+  if (xtdNm > maxXtd) return false;
+
+  if ((onGround || alt < 1000) && dOrig > 25 && dDest > 25) return false;
+  if (alt > 0 && alt < 12000 && dOrig > 90 && dDest > 90) return false;
+
+  if (!onGround && speed >= 100 && typeof heading === 'number' && dOrig > 35 && dDest > 35) {
+    const brgToDest = bearingDeg(lat, lon, route.destLat, route.destLon);
+    const diff = Math.abs(((heading - brgToDest + 540) % 360) - 180);
+    if (diff > 95) return false;
+  }
+
+  return true;
+}
+
 const routeCache = new Map();
 const ROUTE_CACHE_TTL_MS = 30 * 60 * 1000;
 
@@ -87,7 +133,9 @@ async function lookupRoutesetBatch(planes) {
       signal: AbortSignal.timeout(3000)
     });
     if (!res.ok) return map;
-    const rows = await res.json();
+    const text = await res.text();
+    if (!text) return map;
+    const rows = JSON.parse(text);
     if (!Array.isArray(rows)) return map;
     for (const r of rows) {
       const cs = (r.callsign || '').trim().toUpperCase();
@@ -149,26 +197,31 @@ exports.handler = async (event) => {
     const flights = withDist.map(({ a, x, y }, idx) => {
       const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
       const prefix = call.replace(/[0-9]/g, '').slice(0, 3);
-      const dbRoute = idx < 16 ? adsbdbRoutes[idx] : null;
-      const rsRoute = routesetMap.get(call) || null;
-      const route = {
-        airline: dbRoute?.airline || a.ownOp || rsRoute?.airline || 'Live ADS-B',
-        flt: dbRoute?.flt || rsRoute?.flt || call,
-        orig: (dbRoute?.orig && dbRoute.orig !== '---') ? dbRoute.orig : (rsRoute?.orig || '---'),
-        origCity: (dbRoute?.orig && dbRoute.orig !== '---') ? dbRoute.origCity : (rsRoute?.origCity || 'LIVE ADS-B'),
-        origLat: dbRoute?.origLat ?? rsRoute?.origLat ?? null,
-        origLon: dbRoute?.origLon ?? rsRoute?.origLon ?? null,
-        dest: (dbRoute?.dest && dbRoute.dest !== '---') ? dbRoute.dest : (rsRoute?.dest || '---'),
-        destCity: (dbRoute?.dest && dbRoute.dest !== '---') ? dbRoute.destCity : (rsRoute?.destCity || 'UNKNOWN'),
-        destLat: dbRoute?.destLat ?? rsRoute?.destLat ?? null,
-        destLon: dbRoute?.destLon ?? rsRoute?.destLon ?? null
-      };
+      const dbRaw = idx < 16 ? adsbdbRoutes[idx] : null;
+      const rsRaw = routesetMap.get(call) || null;
 
       const onGround = a.alt_baro === 'ground';
       const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
       const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
       const heading = typeof a.track === 'number' ? Math.round(a.track) : (typeof a.true_heading === 'number' ? Math.round(a.true_heading) : (typeof a.mag_heading === 'number' ? Math.round(a.mag_heading) : 0));
       const vs = typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : (typeof a.geom_rate === 'number' ? Math.round(a.geom_rate) : 0);
+
+      const rsValid = isRoutePlausible(rsRaw, a.lat, a.lon, alt, speed, heading, onGround) ? rsRaw : null;
+      const dbValid = isRoutePlausible(dbRaw, a.lat, a.lon, alt, speed, heading, onGround) ? dbRaw : null;
+      const validRoute = rsValid || dbValid;
+
+      const route = {
+        airline: validRoute?.airline || dbRaw?.airline || rsRaw?.airline || a.ownOp || 'Live ADS-B',
+        flt: validRoute?.flt || dbRaw?.flt || rsRaw?.flt || call,
+        orig: validRoute?.orig || '---',
+        origCity: validRoute?.origCity || 'ROUTE UNKNOWN',
+        origLat: validRoute?.origLat ?? null,
+        origLon: validRoute?.origLon ?? null,
+        dest: validRoute?.dest || '---',
+        destCity: validRoute?.destCity || 'LIVE ADS-B',
+        destLat: validRoute?.destLat ?? null,
+        destLon: validRoute?.destLon ?? null
+      };
 
       let progress = 50;
       let etaMins = 0;

@@ -9,8 +9,65 @@ const INDEX_PATH = path.join(__dirname, 'index.html');
 const routeCache = new Map();
 const ROUTE_CACHE_TTL_MS = 30 * 60 * 1000;
 
+const R_EARTH_NM = 3440.065;
+
 function toRad(deg) {
   return (deg * Math.PI) / 180;
+}
+
+function toDeg(rad) {
+  return (rad * 180) / Math.PI;
+}
+
+function haversineNm(lat1, lon1, lat2, lon2) {
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R_EARTH_NM * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+}
+
+function bearingDeg(lat1, lon1, lat2, lon2) {
+  const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+// Reject stale/reused callsign routes that are geometrically or physically implausible for the aircraft's live state
+function isRoutePlausible(route, lat, lon, alt, speed, heading, onGround) {
+  if (!route || route.orig === '---' || route.dest === '---') return false;
+  if (route.origLat == null || route.origLon == null || route.destLat == null || route.destLon == null) return false;
+  if (typeof lat !== 'number' || typeof lon !== 'number') return false;
+
+  const totalNm = haversineNm(route.origLat, route.origLon, route.destLat, route.destLon);
+  const dOrig = haversineNm(route.origLat, route.origLon, lat, lon);
+  const dDest = haversineNm(lat, lon, route.destLat, route.destLon);
+
+  if (totalNm < 5) return dOrig < 60;
+
+  const detourNm = dOrig + dDest - totalNm;
+  const maxDetour = Math.max(80, Math.min(250, totalNm * 0.25));
+  if (detourNm > maxDetour) return false;
+  if (dOrig > totalNm + 80 || dDest > totalNm + 80) return false;
+
+  const d13 = dOrig / R_EARTH_NM;
+  const brg13 = toRad(bearingDeg(route.origLat, route.origLon, lat, lon));
+  const brg12 = toRad(bearingDeg(route.origLat, route.origLon, route.destLat, route.destLon));
+  const xtdNm = Math.abs(Math.asin(Math.sin(d13) * Math.sin(brg13 - brg12)) * R_EARTH_NM);
+  const maxXtd = Math.max(60, Math.min(220, totalNm * 0.15));
+  if (xtdNm > maxXtd) return false;
+
+  if ((onGround || alt < 1000) && dOrig > 25 && dDest > 25) return false;
+  if (alt > 0 && alt < 12000 && dOrig > 90 && dDest > 90) return false;
+
+  if (!onGround && speed >= 100 && typeof heading === 'number' && dOrig > 35 && dDest > 35) {
+    const brgToDest = bearingDeg(lat, lon, route.destLat, route.destLon);
+    const diff = Math.abs(((heading - brgToDest + 540) % 360) - 180);
+    if (diff > 95) return false;
+  }
+
+  return true;
 }
 
 // Convert target lat/lon to local (x, y) in Nautical Miles relative to home (lat0, lon0)
@@ -20,6 +77,44 @@ function latLonToNm(lat0, lon0, lat1, lon1) {
   const y = (lat1 - lat0) * nmPerDegLat; // North (+) / South (-)
   const x = (lon1 - lon0) * nmPerDegLon; // East (+) / West (-)
   return { x, y };
+}
+
+async function lookupRoutesetBatch(planes) {
+  const map = new Map();
+  if (!planes.length) return map;
+  try {
+    const res = await fetch('https://api.adsb.lol/api/0/routeset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'FlightWallRetro/1.0' },
+      body: JSON.stringify({ planes: planes.slice(0, 60) }),
+      signal: AbortSignal.timeout(3000)
+    });
+    if (!res.ok) return map;
+    const text = await res.text();
+    if (!text) return map;
+    const rows = JSON.parse(text);
+    if (!Array.isArray(rows)) return map;
+    for (const r of rows) {
+      const cs = (r.callsign || '').trim().toUpperCase();
+      const aps = Array.isArray(r._airports) ? r._airports : [];
+      if (!cs || aps.length === 0) continue;
+      const origAp = aps[0];
+      const destAp = aps.length > 1 ? aps[aps.length - 1] : null;
+      map.set(cs, {
+        airline: r.airline_code || '',
+        flt: cs,
+        orig: origAp?.iata || origAp?.icao || '---',
+        origCity: [origAp?.location, origAp?.countryiso2].filter(Boolean).join(', ') || origAp?.name || 'UNKNOWN',
+        origLat: typeof origAp?.lat === 'number' ? origAp.lat : null,
+        origLon: typeof origAp?.lon === 'number' ? origAp.lon : null,
+        dest: destAp?.iata || destAp?.icao || '---',
+        destCity: destAp ? ([destAp.location, destAp.countryiso2].filter(Boolean).join(', ') || destAp.name || 'UNKNOWN') : 'UNKNOWN',
+        destLat: typeof destAp?.lat === 'number' ? destAp.lat : null,
+        destLon: typeof destAp?.lon === 'number' ? destAp.lon : null
+      });
+    }
+  } catch {}
+  return map;
 }
 
 async function lookupRoute(callsign) {
@@ -112,75 +207,92 @@ async function fetchLiveFlights(lat, lon, radiusNm) {
     .sort((p, q) => p.dist - q.dist)
     .slice(0, 100);
 
-  const enriched = await Promise.all(
-    withDist.map(async ({ a, x, y }, idx) => {
-      const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
-      const prefix = call.replace(/[0-9]/g, '').slice(0, 3);
-      const route = idx < 20 ? await lookupRoute(call) : null;
+  const routesetPlanes = withDist
+    .map(({ a }) => ({ callsign: (a.flight || '').trim().toUpperCase(), lat: a.lat, lng: a.lon }))
+    .filter(p => p.callsign && p.callsign.length >= 3);
 
-      const onGround = a.alt_baro === 'ground';
-      const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
-      const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
-      const heading = typeof a.track === 'number' ? Math.round(a.track) : (typeof a.true_heading === 'number' ? Math.round(a.true_heading) : (typeof a.mag_heading === 'number' ? Math.round(a.mag_heading) : 0));
-      const vs = typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : (typeof a.geom_rate === 'number' ? Math.round(a.geom_rate) : 0);
+  const [routesetMap, adsbdbRoutes] = await Promise.all([
+    lookupRoutesetBatch(routesetPlanes),
+    Promise.all(
+      withDist.slice(0, 20).map(({ a }) => {
+        const call = (a.flight || '').trim().toUpperCase();
+        return call ? lookupRoute(call) : Promise.resolve(null);
+      })
+    )
+  ]);
 
-      let progress = 50;
-      let etaMins = 0;
-      if (
-        route &&
-        route.origLat !== null && route.origLon !== null &&
-        route.destLat !== null && route.destLon !== null
-      ) {
-        const R = 3440.065;
-        const hav = (la1, lo1, la2, lo2) => {
-          const dLa = toRad(la2 - la1), dLo = toRad(lo2 - lo1);
-          const s = Math.sin(dLa / 2) ** 2 + Math.cos(toRad(la1)) * Math.cos(toRad(la2)) * Math.sin(dLo / 2) ** 2;
-          return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
-        };
-        const totalNm = hav(route.origLat, route.origLon, route.destLat, route.destLon);
-        const remNm = hav(a.lat, a.lon, route.destLat, route.destLon);
-        if (totalNm > 5) {
-          progress = Math.max(2, Math.min(99, Math.round(((totalNm - remNm) / totalNm) * 100)));
-        }
-        if (speed > 60) {
-          etaMins = Math.max(1, Math.round((remNm / speed) * 60));
-        }
+  const enriched = withDist.map(({ a, x, y }, idx) => {
+    const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
+    const prefix = call.replace(/[0-9]/g, '').slice(0, 3);
+
+    const onGround = a.alt_baro === 'ground';
+    const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
+    const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
+    const heading = typeof a.track === 'number' ? Math.round(a.track) : (typeof a.true_heading === 'number' ? Math.round(a.true_heading) : (typeof a.mag_heading === 'number' ? Math.round(a.mag_heading) : 0));
+    const vs = typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : (typeof a.geom_rate === 'number' ? Math.round(a.geom_rate) : 0);
+
+    const rsRaw = routesetMap.get(call) || null;
+    const dbRaw = idx < 20 ? adsbdbRoutes[idx] : null;
+    const rsValid = isRoutePlausible(rsRaw, a.lat, a.lon, alt, speed, heading, onGround) ? rsRaw : null;
+    const dbValid = isRoutePlausible(dbRaw, a.lat, a.lon, alt, speed, heading, onGround) ? dbRaw : null;
+    const route = rsValid || dbValid;
+
+    let progress = 50;
+    let etaMins = 0;
+    if (
+      route &&
+      route.origLat !== null && route.origLon !== null &&
+      route.destLat !== null && route.destLon !== null
+    ) {
+      const totalNm = haversineNm(route.origLat, route.origLon, route.destLat, route.destLon);
+      const remNm = haversineNm(a.lat, a.lon, route.destLat, route.destLon);
+      if (totalNm > 5) {
+        progress = Math.max(2, Math.min(99, Math.round(((totalNm - remNm) / totalNm) * 100)));
       }
+      if (speed > 60) {
+        etaMins = Math.max(1, Math.round((remNm / speed) * 60));
+      }
+    }
 
-      return {
-        id: a.hex || `${call}-${idx}`,
-        call,
-        flt: route?.flt || call,
-        airline: route?.airline || a.ownOp || 'Commercial / Private',
-        color: AIRLINE_COLORS[prefix] || '#f59e0b',
-        orig: route?.orig || '---',
-        origCity: route?.origCity || 'ORIGIN UNKNOWN',
-        dest: route?.dest || '---',
-        destCity: route?.destCity || 'DEST UNKNOWN',
-        ac: a.desc || a.t || 'Aircraft',
-        icao: (a.t || 'UNKN').toUpperCase(),
-        reg: (a.r || a.hex || '---').toUpperCase(),
-        x,
-        y,
-        heading,
-        speed,
-        alt,
-        vs,
-        onGround,
-        squawk: a.squawk || '----',
-        hex: (a.hex || '').toUpperCase(),
-        category: a.category || '',
-        mach: a.mach || null,
-        ias: a.ias || null,
-        tas: a.tas || null,
-        autopilotAlt: a.nav_altitude_mcp || null,
-        rssi: typeof a.rssi === 'number' ? a.rssi : null,
-        owner: a.ownOp || route?.airline || '',
-        progress,
-        etaMins
-      };
-    })
-  );
+    const airlineName = route?.airline || dbRaw?.airline || rsRaw?.airline || a.ownOp || 'Commercial / Private';
+    const fltNum = route?.flt || dbRaw?.flt || rsRaw?.flt || call;
+
+    return {
+      id: a.hex || `${call}-${idx}`,
+      call,
+      flt: fltNum,
+      airline: airlineName,
+      color: AIRLINE_COLORS[prefix] || '#f59e0b',
+      orig: route?.orig || '---',
+      origCity: route?.origCity || 'ROUTE UNKNOWN',
+      dest: route?.dest || '---',
+      destCity: route?.destCity || 'LIVE ADS-B',
+      ac: a.desc || a.t || 'Aircraft',
+      icao: (a.t || 'UNKN').toUpperCase(),
+      reg: (a.r || a.hex || '---').toUpperCase(),
+      lat: a.lat,
+      lon: a.lon,
+      x,
+      y,
+      heading,
+      speed,
+      alt,
+      vs,
+      onGround,
+      squawk: a.squawk || '----',
+      hex: (a.hex || '').toUpperCase(),
+      category: a.category || '',
+      mach: a.mach || null,
+      ias: a.ias || null,
+      tas: a.tas || null,
+      autopilotAlt: a.nav_altitude_mcp || null,
+      rssi: typeof a.rssi === 'number' ? a.rssi : null,
+      owner: a.ownOp || airlineName,
+      progress,
+      etaMins,
+      routeChecked: true
+    };
+  });
 
   return enriched;
 }

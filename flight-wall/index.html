@@ -1002,6 +1002,52 @@
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
+    function bearingDegClient(lat1, lon1, lat2, lon2) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+      const x =
+        Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+        Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    }
+
+    function isRoutePlausibleClient(route, lat, lon, alt, speed, heading, onGround) {
+      if (!route || route.orig === '---' || route.dest === '---') return false;
+      if (route.origLat == null || route.origLon == null || route.destLat == null || route.destLon == null) return false;
+      if (typeof lat !== 'number' || typeof lon !== 'number') return false;
+
+      const R = 3440.065;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const totalNm = haversineNmClient(route.origLat, route.origLon, route.destLat, route.destLon);
+      const dOrig = haversineNmClient(route.origLat, route.origLon, lat, lon);
+      const dDest = haversineNmClient(lat, lon, route.destLat, route.destLon);
+
+      if (totalNm < 5) return dOrig < 60;
+
+      const detourNm = dOrig + dDest - totalNm;
+      const maxDetour = Math.max(80, Math.min(250, totalNm * 0.25));
+      if (detourNm > maxDetour) return false;
+      if (dOrig > totalNm + 80 || dDest > totalNm + 80) return false;
+
+      const d13 = dOrig / R;
+      const brg13 = toRad(bearingDegClient(route.origLat, route.origLon, lat, lon));
+      const brg12 = toRad(bearingDegClient(route.origLat, route.origLon, route.destLat, route.destLon));
+      const xtdNm = Math.abs(Math.asin(Math.sin(d13) * Math.sin(brg13 - brg12)) * R);
+      const maxXtd = Math.max(60, Math.min(220, totalNm * 0.15));
+      if (xtdNm > maxXtd) return false;
+
+      if ((onGround || alt < 1000) && dOrig > 25 && dDest > 25) return false;
+      if (alt > 0 && alt < 12000 && dOrig > 90 && dDest > 90) return false;
+
+      if (!onGround && speed >= 100 && typeof heading === 'number' && dOrig > 35 && dDest > 35) {
+        const brgToDest = bearingDegClient(lat, lon, route.destLat, route.destLon);
+        const diff = Math.abs(((heading - brgToDest + 540) % 360) - 180);
+        if (diff > 95) return false;
+      }
+
+      return true;
+    }
+
     const clientRouteCache = new Map();
     async function enrichDirectRoutes(flightList) {
       let updated = false;
@@ -1022,7 +1068,8 @@
           signal: AbortSignal.timeout(3500)
         });
         if (res.ok) {
-          const rows = await res.json();
+          const text = await res.text();
+          const rows = text ? JSON.parse(text) : null;
           if (Array.isArray(rows)) {
             const byCall = new Map();
             for (const r of rows) {
@@ -1047,18 +1094,17 @@
             for (const f of needRoute) {
               const r = byCall.get(f.call);
               if (!r) continue;
+              const curLat = typeof f.lat === 'number' ? f.lat : (homeLat + (f.y || 0) / 60);
+              const curLon = typeof f.lon === 'number' ? f.lon : (homeLon + (f.x || 0) / (60 * Math.max(0.2, Math.cos((homeLat * Math.PI) / 180))));
+              if (!isRoutePlausibleClient(r, curLat, curLon, f.alt, f.speed, f.heading, f.onGround)) continue;
               clientRouteCache.set(f.call, r);
               if (r.orig !== '---' && f.orig === '---') { f.orig = r.orig; f.origCity = r.origCity; updated = true; }
               if (r.dest !== '---' && f.dest === '---') { f.dest = r.dest; f.destCity = r.destCity; updated = true; }
-              if (r.origLat !== null && r.origLon !== null && r.destLat !== null && r.destLon !== null) {
-                const curLat = typeof f.lat === 'number' ? f.lat : (homeLat + (f.y || 0) / 60);
-                const curLon = typeof f.lon === 'number' ? f.lon : (homeLon + (f.x || 0) / (60 * Math.max(0.2, Math.cos((homeLat * Math.PI) / 180))));
-                const totalNm = haversineNmClient(r.origLat, r.origLon, r.destLat, r.destLon);
-                const remNm = haversineNmClient(curLat, curLon, r.destLat, r.destLon);
-                if (totalNm > 5) f.progress = Math.max(2, Math.min(99, Math.round(((totalNm - remNm) / totalNm) * 100)));
-                if (f.speed > 60) f.etaMins = Math.max(1, Math.round((remNm / f.speed) * 60));
-                updated = true;
-              }
+              const totalNm = haversineNmClient(r.origLat, r.origLon, r.destLat, r.destLon);
+              const remNm = haversineNmClient(curLat, curLon, r.destLat, r.destLon);
+              if (totalNm > 5) f.progress = Math.max(2, Math.min(99, Math.round(((totalNm - remNm) / totalNm) * 100)));
+              if (f.speed > 60) f.etaMins = Math.max(1, Math.round((remNm / f.speed) * 60));
+              updated = true;
             }
           }
         }
@@ -1096,21 +1142,23 @@
           } catch {}
         }
         if (route) {
-          if (route.airline) f.airline = route.airline;
+          if (route.airline && (f.airline === 'Live ADS-B' || f.airline === 'Commercial / Private' || f.airline === 'Live Aircraft')) {
+            f.airline = route.airline;
+            updated = true;
+          }
           if (route.flt) f.flt = route.flt;
+          const curLat = typeof f.lat === 'number' ? f.lat : (homeLat + (f.y || 0) / 60);
+          const curLon = typeof f.lon === 'number' ? f.lon : (homeLon + (f.x || 0) / (60 * Math.max(0.2, Math.cos((homeLat * Math.PI) / 180))));
+          if (!isRoutePlausibleClient(route, curLat, curLon, f.alt, f.speed, f.heading, f.onGround)) return;
           if (route.orig && route.orig !== '---') { f.orig = route.orig; f.origCity = route.origCity; }
           if (route.dest && route.dest !== '---') { f.dest = route.dest; f.destCity = route.destCity; }
-          if (route.origLat !== null && route.origLon !== null && route.destLat !== null && route.destLon !== null) {
-            const curLat = typeof f.lat === 'number' ? f.lat : (homeLat + (f.y || 0) / 60);
-            const curLon = typeof f.lon === 'number' ? f.lon : (homeLon + (f.x || 0) / (60 * Math.max(0.2, Math.cos((homeLat * Math.PI) / 180))));
-            const totalNm = haversineNmClient(route.origLat, route.origLon, route.destLat, route.destLon);
-            const remNm = haversineNmClient(curLat, curLon, route.destLat, route.destLon);
-            if (totalNm > 5) {
-              f.progress = Math.max(2, Math.min(99, Math.round(((totalNm - remNm) / totalNm) * 100)));
-            }
-            if (f.speed > 60) {
-              f.etaMins = Math.max(1, Math.round((remNm / f.speed) * 60));
-            }
+          const totalNm = haversineNmClient(route.origLat, route.origLon, route.destLat, route.destLon);
+          const remNm = haversineNmClient(curLat, curLon, route.destLat, route.destLon);
+          if (totalNm > 5) {
+            f.progress = Math.max(2, Math.min(99, Math.round(((totalNm - remNm) / totalNm) * 100)));
+          }
+          if (f.speed > 60) {
+            f.etaMins = Math.max(1, Math.round((remNm / f.speed) * 60));
           }
           updated = true;
         }
@@ -1274,7 +1322,7 @@
           }
           document.getElementById('hubBadge').textContent = 'LIVE';
           updateAllUI();
-          const missingRoutes = flights.filter(f => f.orig === '---');
+          const missingRoutes = flights.filter(f => f.orig === '---' && !f.routeChecked);
           if (missingRoutes.length > 0) {
             enrichDirectRoutes(missingRoutes).then((changed) => {
               if (changed) updateAllUI();
