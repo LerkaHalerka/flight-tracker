@@ -360,6 +360,11 @@
           ↻ LIVE
         </button>
 
+        <button id="btnGroundToggle" onclick="toggleGroundTraffic()" title="Show or hide aircraft on the ground"
+          class="font-mono-led text-xs bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 rounded-md px-2.5 py-1.5 transition-colors">
+          GND: ON
+        </button>
+
         <select id="rangeSelect" onchange="changeRange(Number(this.value))" aria-label="Select radar range"
           class="font-mono-led text-xs bg-[#0d121a] text-slate-200 border border-slate-700/80 rounded-md px-2 py-1.5 focus:outline-none focus:border-amber-500/60">
           <option value="5">5 NM</option>
@@ -1608,7 +1613,10 @@
       }
 
       const phaseEl = document.getElementById('wallPhaseBadge');
-      if (f.vs > 200) {
+      if (f.onGround || (f.alt <= 0 && f.speed < 40)) {
+        phaseEl.textContent = '● ON GROUND';
+        phaseEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-stone-700/40 border border-stone-500/40 text-stone-300 text-xs font-bold tracking-wider';
+      } else if (f.vs > 200) {
         phaseEl.textContent = '▲ CLIMBING';
         phaseEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold tracking-wider';
       } else if (f.vs < -200) {
@@ -2186,6 +2194,35 @@
       }
     }
 
+    function updateGroundToggleUI() {
+      const btn = document.getElementById('btnGroundToggle');
+      if (!btn) return;
+      if (!hideGround) {
+        btn.textContent = 'GND: ON';
+        btn.className = 'font-mono-led text-xs bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 rounded-md px-2.5 py-1.5 transition-colors';
+      } else {
+        btn.textContent = 'GND: OFF';
+        btn.className = 'font-mono-led text-xs bg-[#0d121a] hover:bg-slate-800 text-slate-400 border border-slate-700/80 rounded-md px-2.5 py-1.5 transition-colors';
+      }
+      const chk = document.getElementById('inputHideGround');
+      if (chk) chk.checked = hideGround;
+    }
+
+    function toggleGroundTraffic() {
+      hideGround = !hideGround;
+      updateGroundToggleUI();
+      saveConfigToStorage();
+      if (hideGround) {
+        flights = flights.filter(f => !f.onGround && !(f.speed < 40 && f.alt < 300));
+        if (!flights.some(f => f.id === selectedFlightId)) {
+          selectedFlightId = flights[0]?.id || null;
+        }
+        updateAllUI();
+      } else {
+        pollLiveFlights();
+      }
+    }
+
     function changeRange(rng) {
       radarRangeNm = rng;
       saveConfigToStorage();
@@ -2336,6 +2373,7 @@
       livePollTimer = setInterval(pollLiveFlights, liveRefreshSec * 1000);
 
       updatePinUI();
+      updateGroundToggleUI();
       updateAllUI();
       toggleSettings();
     }
@@ -2370,6 +2408,7 @@
     // Boot
     loadConfigFromStorage();
     updatePinUI();
+    updateGroundToggleUI();
     resetToolbarHideTimer();
     requestWakeLock();
     pollLiveFlights();
