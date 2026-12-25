@@ -160,6 +160,65 @@ async function lookupRoute(callsign) {
   }
 }
 
+const faRouteCache = new Map();
+const FA_CACHE_TTL_MS = 45 * 60 * 1000;
+
+async function lookupFlightAwareRoute(callsign) {
+  const apiKey = process.env.FLIGHTAWARE_API_KEY;
+  const clean = (callsign || '').trim().toUpperCase();
+  if (!apiKey || !clean || clean.length < 3 || clean === 'UNKN') return null;
+
+  const cached = faRouteCache.get(clean);
+  if (cached && Date.now() - cached.ts < FA_CACHE_TTL_MS) return cached.data;
+
+  try {
+    const res = await fetch(`https://aeroapi.flightaware.com/aeroapi/flights/${encodeURIComponent(clean)}?max_pages=1`, {
+      headers: {
+        'x-apikey': apiKey,
+        'Accept': 'application/json',
+        'User-Agent': 'FlightWallRetro/1.0'
+      },
+      signal: AbortSignal.timeout(4000)
+    });
+    if (res.status === 404) {
+      faRouteCache.set(clean, { ts: Date.now(), data: null });
+      return null;
+    }
+    if (!res.ok) return null;
+    const json = await res.json();
+    const list = Array.isArray(json?.flights) ? json.flights : [];
+    if (!list.length) {
+      faRouteCache.set(clean, { ts: Date.now(), data: null });
+      return null;
+    }
+    const fl =
+      list.find(f => /en\s*route|airborne/i.test(f.status || '')) ||
+      list.find(f => f.actual_off && !f.actual_in) ||
+      list[0];
+    if (!fl || (!fl.origin && !fl.destination)) {
+      faRouteCache.set(clean, { ts: Date.now(), data: null });
+      return null;
+    }
+    const data = {
+      airline: fl.operator || '',
+      flt: fl.ident_iata || clean,
+      orig: fl.origin?.code_iata || fl.origin?.code_icao || '---',
+      origCity: fl.origin?.city || fl.origin?.name || 'UNKNOWN',
+      origLat: null,
+      origLon: null,
+      dest: fl.destination?.code_iata || fl.destination?.code_icao || '---',
+      destCity: fl.destination?.city || fl.destination?.name || 'UNKNOWN',
+      destLat: null,
+      destLon: null,
+      progress: typeof fl.progress_percent === 'number' ? Math.max(2, Math.min(99, Math.round(fl.progress_percent))) : null
+    };
+    faRouteCache.set(clean, { ts: Date.now(), data });
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 const AIRLINE_COLORS = {
   DAL: '#e11d48',
   UAL: '#38bdf8',
@@ -246,8 +305,32 @@ async function fetchLiveFlights(lat, lon, radiusNm) {
     )
   ]);
 
-  const enriched = withDist.map(({ a, x, y }, idx) => {
+  const prelimRoutes = withDist.map(({ a }, idx) => {
     const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
+    const onGround = a.alt_baro === 'ground';
+    const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
+    const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
+    const heading = typeof a.track === 'number' ? Math.round(a.track) : (typeof a.true_heading === 'number' ? Math.round(a.true_heading) : (typeof a.mag_heading === 'number' ? Math.round(a.mag_heading) : 0));
+    const rsRaw = routesetMap.get(call) || null;
+    const dbRaw = idx < 20 ? adsbdbRoutes[idx] : null;
+    const rsValid = isRoutePlausible(rsRaw, a.lat, a.lon, alt, speed, heading, onGround) ? rsRaw : null;
+    const dbValid = isRoutePlausible(dbRaw, a.lat, a.lon, alt, speed, heading, onGround) ? dbRaw : null;
+    return { call, dbRaw, rsRaw, validRoute: rsValid || dbValid };
+  });
+
+  const faResults = new Map();
+  if (process.env.FLIGHTAWARE_API_KEY) {
+    const needFa = prelimRoutes
+      .filter((p, idx) => idx < 20 && !p.validRoute && /^[A-Z]{3}\d+/.test(p.call))
+      .slice(0, 8);
+    await Promise.all(needFa.map(async (p) => {
+      const fa = await lookupFlightAwareRoute(p.call);
+      if (fa) faResults.set(p.call, fa);
+    }));
+  }
+
+  const enriched = withDist.map(({ a, x, y }, idx) => {
+    const { call, dbRaw, rsRaw } = prelimRoutes[idx];
     const prefix = call.replace(/[0-9]/g, '').slice(0, 3);
 
     const onGround = a.alt_baro === 'ground';
@@ -256,13 +339,9 @@ async function fetchLiveFlights(lat, lon, radiusNm) {
     const heading = typeof a.track === 'number' ? Math.round(a.track) : (typeof a.true_heading === 'number' ? Math.round(a.true_heading) : (typeof a.mag_heading === 'number' ? Math.round(a.mag_heading) : 0));
     const vs = typeof a.baro_rate === 'number' ? Math.round(a.baro_rate) : (typeof a.geom_rate === 'number' ? Math.round(a.geom_rate) : 0);
 
-    const rsRaw = routesetMap.get(call) || null;
-    const dbRaw = idx < 20 ? adsbdbRoutes[idx] : null;
-    const rsValid = isRoutePlausible(rsRaw, a.lat, a.lon, alt, speed, heading, onGround) ? rsRaw : null;
-    const dbValid = isRoutePlausible(dbRaw, a.lat, a.lon, alt, speed, heading, onGround) ? dbRaw : null;
-    const route = rsValid || dbValid;
+    const route = prelimRoutes[idx].validRoute || faResults.get(call) || null;
 
-    let progress = 50;
+    let progress = typeof route?.progress === 'number' ? route.progress : 50;
     let etaMins = 0;
     if (
       route &&
@@ -279,7 +358,7 @@ async function fetchLiveFlights(lat, lon, radiusNm) {
       }
     }
 
-    const airlineName = route?.airline || dbRaw?.airline || rsRaw?.airline || a.ownOp || AIRLINE_NAMES[prefix] || 'Commercial / Private';
+    const airlineName = (route?.airline && !/^[A-Z]{3}$/.test(route.airline)) ? route.airline : (dbRaw?.airline || rsRaw?.airline || a.ownOp || AIRLINE_NAMES[prefix] || 'Commercial / Private');
     const fltNum = route?.flt || dbRaw?.flt || rsRaw?.flt || call;
 
     return {
