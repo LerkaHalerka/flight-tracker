@@ -295,37 +295,48 @@ async function fetchLiveFlights(lat, lon, radiusNm) {
     .map(({ a }) => ({ callsign: (a.flight || '').trim().toUpperCase(), lat: a.lat, lng: a.lon }))
     .filter(p => p.callsign && p.callsign.length >= 3);
 
-  const [routesetMap, adsbdbRoutes] = await Promise.all([
-    lookupRoutesetBatch(routesetPlanes),
-    Promise.all(
-      withDist.slice(0, 20).map(({ a }) => {
-        const call = (a.flight || '').trim().toUpperCase();
-        return call ? lookupRoute(call) : Promise.resolve(null);
+  const commercialCalls = Array.from(new Set(
+    withDist
+      .slice()
+      .sort((p, q) => {
+        const pAir = p.a.alt_baro !== 'ground' ? 0 : 1;
+        const qAir = q.a.alt_baro !== 'ground' ? 0 : 1;
+        return pAir - qAir || p.dist - q.dist;
       })
-    )
-  ]);
+      .map(({ a }) => (a.flight || '').trim().toUpperCase())
+      .filter(c => /^[A-Z]{3}\d+/.test(c))
+  )).slice(0, 20);
 
-  const prelimRoutes = withDist.map(({ a }, idx) => {
+  const [routesetMap, adsbdbEntries] = await Promise.all([
+    lookupRoutesetBatch(routesetPlanes),
+    Promise.all(commercialCalls.map(async (call) => [call, await lookupRoute(call)]))
+  ]);
+  const adsbdbMap = new Map(adsbdbEntries);
+
+  const prelimRoutes = withDist.map(({ a }) => {
     const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
     const onGround = a.alt_baro === 'ground';
     const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
     const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
     const heading = typeof a.track === 'number' ? Math.round(a.track) : (typeof a.true_heading === 'number' ? Math.round(a.true_heading) : (typeof a.mag_heading === 'number' ? Math.round(a.mag_heading) : 0));
     const rsRaw = routesetMap.get(call) || null;
-    const dbRaw = idx < 20 ? adsbdbRoutes[idx] : null;
+    const dbRaw = adsbdbMap.get(call) || null;
     const rsValid = isRoutePlausible(rsRaw, a.lat, a.lon, alt, speed, heading, onGround) ? rsRaw : null;
     const dbValid = isRoutePlausible(dbRaw, a.lat, a.lon, alt, speed, heading, onGround) ? dbRaw : null;
-    return { call, dbRaw, rsRaw, validRoute: rsValid || dbValid };
+    return { call, onGround, dbRaw, rsRaw, validRoute: rsValid || dbValid };
   });
 
   const faResults = new Map();
   if (process.env.FLIGHTAWARE_API_KEY) {
-    const needFa = prelimRoutes
-      .filter((p, idx) => idx < 20 && !p.validRoute && /^[A-Z]{3}\d+/.test(p.call))
-      .slice(0, 8);
-    await Promise.all(needFa.map(async (p) => {
-      const fa = await lookupFlightAwareRoute(p.call);
-      if (fa) faResults.set(p.call, fa);
+    const needFa = Array.from(new Set(
+      prelimRoutes
+        .filter(p => !p.validRoute && /^[A-Z]{3}\d+/.test(p.call))
+        .sort((a, b) => (a.onGround ? 1 : 0) - (b.onGround ? 1 : 0))
+        .map(p => p.call)
+    )).slice(0, 12);
+    await Promise.all(needFa.map(async (call) => {
+      const fa = await lookupFlightAwareRoute(call);
+      if (fa) faResults.set(call, fa);
     }));
   }
 
