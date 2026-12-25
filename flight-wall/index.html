@@ -507,6 +507,83 @@
     </div>
   </div>
 
+  <!-- Closest Pass Detail Modal -->
+  <div id="closestPassModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this)closeClosestPassModal()">
+    <div class="bg-slate-950 border border-emerald-500/40 rounded-xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="font-mono-led text-sm tracking-widest text-emerald-400 uppercase">CLOSEST PASS DOSSIER</h2>
+          <p id="cpStatusTag" class="font-mono-led text-[10px] text-slate-400 mt-0.5">--</p>
+        </div>
+        <button onclick="closeClosestPassModal()" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-3 font-mono-led text-xs">
+        <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-lg p-3">
+          <div>
+            <div id="cpCallsign" class="text-lg font-bold text-amber-300">--</div>
+            <div id="cpAirline" class="text-[11px] text-slate-300">--</div>
+          </div>
+          <div class="text-right">
+            <div id="cpDist" class="text-base font-bold text-emerald-400">--</div>
+            <div id="cpTime" class="text-[10px] text-slate-400">--</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 bg-slate-900/60 border border-slate-800 rounded-lg p-3">
+          <div>
+            <div class="text-[10px] text-slate-500 uppercase">Origin</div>
+            <div id="cpOrig" class="text-sm font-bold text-amber-200">--</div>
+            <div id="cpOrigCity" class="text-[10px] text-slate-400 truncate">--</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-slate-500 uppercase">Destination</div>
+            <div id="cpDest" class="text-sm font-bold text-amber-200">--</div>
+            <div id="cpDestCity" class="text-[10px] text-slate-400 truncate">--</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px]">
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2">
+            <div class="text-[9px] text-slate-500">AIRCRAFT</div>
+            <div id="cpAircraft" class="text-slate-200 font-bold truncate">--</div>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2">
+            <div class="text-[9px] text-slate-500">REG / HEX</div>
+            <div id="cpRegHex" class="text-slate-200 font-bold truncate">--</div>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2">
+            <div class="text-[9px] text-slate-500">ALTITUDE</div>
+            <div id="cpAlt" class="text-slate-200 font-bold">--</div>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2">
+            <div class="text-[9px] text-slate-500">SPEED / HDG</div>
+            <div id="cpSpdHdg" class="text-slate-200 font-bold">--</div>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2">
+            <div class="text-[9px] text-slate-500">VERT RATE</div>
+            <div id="cpVs" class="text-slate-200 font-bold">--</div>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2">
+            <div class="text-[9px] text-slate-500">SQUAWK</div>
+            <div id="cpSquawk" class="text-slate-200 font-bold">--</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <a id="cpFlightAwareLink" href="#" target="_blank" rel="noopener noreferrer" class="font-mono-led text-[11px] px-2.5 py-1.5 rounded bg-slate-800 text-sky-300 hover:bg-slate-700">FLIGHTAWARE ↗</a>
+          <a id="cpAdsbxLink" href="#" target="_blank" rel="noopener noreferrer" class="font-mono-led text-[11px] px-2.5 py-1.5 rounded bg-slate-800 text-emerald-300 hover:bg-slate-700">ADSBX ↗</a>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="cpSelectBtn" onclick="selectClosestPassFlight()" class="hidden font-mono-led text-xs px-3 py-1.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">SELECT ON BOARD</button>
+          <button onclick="closeClosestPassModal()" class="font-mono-led text-xs px-3 py-1.5 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">CLOSE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Content -->
   <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col gap-4">
 
@@ -703,7 +780,9 @@
         <!-- Daily Flight Log Ticker -->
         <div class="pt-2.5 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-2 font-mono-led text-[11px] text-stone-400">
           <div>TODAY'S LOG: <span id="logTotalToday" class="text-amber-300 font-bold">0</span> FLIGHTS</div>
-          <div>CLOSEST PASS: <span id="logClosestPass" class="text-emerald-400 font-bold">--</span></div>
+          <button type="button" onclick="openClosestPassModal()" title="View closest pass flight details" class="hover:text-emerald-300 transition-colors cursor-pointer text-left">
+            CLOSEST PASS: <span id="logClosestPass" class="text-emerald-400 font-bold underline decoration-dotted underline-offset-2">--</span>
+          </button>
           <div>TOP AIRLINE: <span id="logTopAirline" class="text-sky-300 font-bold">--</span></div>
         </div>
       </div>
@@ -849,12 +928,45 @@
 
     const HEAVY_TYPES = new Set(['A388', 'A359', 'A35K', 'B744', 'B748', 'B772', 'B77W', 'B788', 'B789', 'B78X', 'A333', 'A339', 'MD11', 'B763', 'B764']);
 
+    const CLIENT_AIRLINE_NAMES = {
+      ACA: 'Air Canada', ROU: 'Air Canada Rouge', JZA: 'Jazz Aviation',
+      WJA: 'WestJet', WEN: 'WestJet Encore', POE: 'Porter Airlines',
+      TSC: 'Air Transat', FLE: 'Flair Airlines', PAL: 'PAL Airlines',
+      DAL: 'Delta Air Lines', UAL: 'United Airlines', AAL: 'American Airlines',
+      SWA: 'Southwest Airlines', ASA: 'Alaska Airlines', JBU: 'JetBlue',
+      NKS: 'Spirit Airlines', FFT: 'Frontier Airlines', HAL: 'Hawaiian Airlines',
+      SKW: 'SkyWest Airlines', ENY: 'Envoy Air', RPA: 'Republic Airways',
+      EDV: 'Endeavor Air', QXE: 'Horizon Air', ASH: 'Mesa Airlines',
+      FDX: 'FedEx Express', UPS: 'UPS Airlines', GTI: 'Atlas Air',
+      BAW: 'British Airways', VIR: 'Virgin Atlantic', AFR: 'Air France',
+      KLM: 'KLM', DLH: 'Lufthansa', SWR: 'SWISS', SAS: 'SAS',
+      IBE: 'Iberia', EIN: 'Aer Lingus', EZY: 'easyJet', RYR: 'Ryanair',
+      ANA: 'ANA', JAL: 'Japan Airlines', CPA: 'Cathay Pacific',
+      SIA: 'Singapore Airlines', KAL: 'Korean Air', AAR: 'Asiana Airlines',
+      EVA: 'EVA Air', CAL: 'China Airlines', QFA: 'Qantas', ANZ: 'Air New Zealand',
+      UAE: 'Emirates', QTR: 'Qatar Airways', ETD: 'Etihad Airways',
+      AMX: 'Aeroméxico', VOI: 'Volaris', VIV: 'VivaAerobus'
+    };
+
+    const IGNORED_AIRLINES = new Set(['Live ADS-B', 'Commercial / Private', 'Live Aircraft', 'Unknown', 'UNKNOWN', 'Private', '']);
+
+    function getLocalDateStr() {
+      return new Date().toLocaleDateString('en-CA');
+    }
+
+    function resolveAirlineName(callsign, ownOp) {
+      if (ownOp && !IGNORED_AIRLINES.has(ownOp)) return ownOp;
+      const prefix = (callsign || '').replace(/[0-9]/g, '').slice(0, 3).toUpperCase();
+      return CLIENT_AIRLINE_NAMES[prefix] || ownOp || 'Live ADS-B';
+    }
+
     // Daily Flight Log
     let dailyLog = {
-      date: new Date().toISOString().slice(0, 10),
+      date: getLocalDateStr(),
       seen: [],
       closestCall: null,
       closestDist: 9999,
+      closestFlight: null,
       airlines: {}
     };
 
@@ -1252,7 +1364,7 @@
             id,
             call,
             flt: call,
-            airline: a.ownOp || 'Live ADS-B',
+            airline: resolveAirlineName(call, a.ownOp),
             color: '#ffaa00',
             orig: '---',
             origCity: 'LIVE ADS-B',
@@ -1599,21 +1711,45 @@
     }
 
     function recordDailyStats() {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateStr();
       if (dailyLog.date !== today) {
-        dailyLog = { date: today, seen: [], closestCall: null, closestDist: 9999, airlines: {} };
+        dailyLog = { date: today, seen: [], closestCall: null, closestDist: 9999, closestFlight: null, airlines: {} };
       }
       const seenSet = new Set(dailyLog.seen);
       for (const fl of flights) {
+        const resolvedAirline = resolveAirlineName(fl.call, fl.airline);
         if (!seenSet.has(fl.call)) {
           seenSet.add(fl.call);
-          const air = fl.airline || 'Unknown';
-          dailyLog.airlines[air] = (dailyLog.airlines[air] || 0) + 1;
+          if (!IGNORED_AIRLINES.has(resolvedAirline)) {
+            dailyLog.airlines[resolvedAirline] = (dailyLog.airlines[resolvedAirline] || 0) + 1;
+          }
         }
         const d = Math.hypot(fl.x, fl.y);
         if (d < dailyLog.closestDist) {
           dailyLog.closestDist = d;
           dailyLog.closestCall = fl.call;
+          dailyLog.closestFlight = {
+            id: fl.id,
+            call: fl.call,
+            flt: fl.flt || fl.call,
+            airline: resolvedAirline,
+            orig: fl.orig || '---',
+            origCity: fl.origCity || 'ROUTE UNKNOWN',
+            dest: fl.dest || '---',
+            destCity: fl.destCity || 'LIVE ADS-B',
+            ac: fl.ac || 'Aircraft',
+            icao: fl.icao || 'UNKN',
+            reg: fl.reg || '---',
+            hex: fl.hex || '',
+            alt: Math.round(fl.alt || 0),
+            speed: Math.round(fl.speed || 0),
+            vs: Math.round(fl.vs || 0),
+            heading: Math.round(fl.heading || 0),
+            onGround: Boolean(fl.onGround),
+            squawk: fl.squawk || '----',
+            distNm: d,
+            recordedAt: Date.now()
+          };
         }
       }
       dailyLog.seen = Array.from(seenSet);
@@ -1623,8 +1759,70 @@
       document.getElementById('logClosestPass').textContent = dailyLog.closestCall
         ? `${dailyLog.closestCall} (${fmtDist(dailyLog.closestDist)})`
         : '--';
-      const topEntry = Object.entries(dailyLog.airlines).sort((a, b) => b[1] - a[1])[0];
+      const topEntry = Object.entries(dailyLog.airlines)
+        .filter(([name]) => !IGNORED_AIRLINES.has(name))
+        .sort((a, b) => b[1] - a[1])[0];
       document.getElementById('logTopAirline').textContent = topEntry ? `${topEntry[0]} (${topEntry[1]})` : '--';
+    }
+
+    function openClosestPassModal() {
+      const cf = dailyLog.closestFlight;
+      if (!cf && !dailyLog.closestCall) return;
+      const liveMatch = flights.find(f => f.call === (cf?.call || dailyLog.closestCall));
+      const f = liveMatch ? { ...cf, ...liveMatch, distNm: dailyLog.closestDist, recordedAt: cf?.recordedAt || Date.now() } : cf;
+
+      const call = f?.call || dailyLog.closestCall || 'UNKN';
+      document.getElementById('cpCallsign').textContent = f?.flt && f.flt !== call ? `${call} · ${f.flt}` : call;
+      document.getElementById('cpAirline').textContent = f?.airline || 'Commercial / Private';
+      document.getElementById('cpDist').textContent = fmtDist(f?.distNm ?? dailyLog.closestDist);
+      document.getElementById('cpTime').textContent = f?.recordedAt
+        ? `RECORDED ${new Date(f.recordedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+        : 'TODAY';
+      document.getElementById('cpStatusTag').textContent = liveMatch
+        ? 'ACTIVE IN AIRSPACE NOW'
+        : 'DEPARTED / LANDED · SAVED SNAPSHOT';
+
+      document.getElementById('cpOrig').textContent = f?.orig || '---';
+      document.getElementById('cpOrigCity').textContent = f?.origCity || 'ROUTE UNKNOWN';
+      document.getElementById('cpDest').textContent = f?.dest || '---';
+      document.getElementById('cpDestCity').textContent = f?.destCity || 'LIVE ADS-B';
+
+      document.getElementById('cpAircraft').textContent = f?.ac ? `${f.ac} (${f.icao || ''})` : (f?.icao || 'Aircraft');
+      document.getElementById('cpRegHex').textContent = `${f?.reg || '---'} · ${f?.hex || '---'}`;
+      document.getElementById('cpAlt').textContent = f?.onGround ? 'GND' : fmtAlt(f?.alt || 0);
+      document.getElementById('cpSpdHdg').textContent = `${fmtSpd(f?.speed || 0)} · ${String(f?.heading || 0).padStart(3, '0')}°`;
+      const vs = f?.vs || 0;
+      document.getElementById('cpVs').textContent = vs === 0 ? '0 FPM' : `${vs > 0 ? '+' : ''}${vs} FPM`;
+      document.getElementById('cpSquawk').textContent = f?.squawk || '----';
+
+      document.getElementById('cpFlightAwareLink').href = `https://www.flightaware.com/live/flight/${encodeURIComponent(call)}`;
+      document.getElementById('cpAdsbxLink').href = f?.hex
+        ? `https://globe.adsbexchange.com/?icao=${encodeURIComponent(f.hex.toLowerCase())}`
+        : `https://globe.adsbexchange.com/`;
+
+      const selectBtn = document.getElementById('cpSelectBtn');
+      if (liveMatch) {
+        selectBtn.classList.remove('hidden');
+      } else {
+        selectBtn.classList.add('hidden');
+      }
+
+      document.getElementById('closestPassModal').classList.remove('hidden');
+    }
+
+    function closeClosestPassModal() {
+      document.getElementById('closestPassModal').classList.add('hidden');
+    }
+
+    function selectClosestPassFlight() {
+      const call = dailyLog.closestFlight?.call || dailyLog.closestCall;
+      const liveMatch = flights.find(f => f.call === call);
+      if (liveMatch) {
+        pinned = true;
+        updatePinUI();
+        selectFlight(liveMatch.id);
+      }
+      closeClosestPassModal();
     }
 
     function updateWallView() {

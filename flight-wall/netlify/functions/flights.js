@@ -3,7 +3,28 @@ const AIRLINE_COLORS = {
   AAL: '#94a3b8', BAW: '#60a5fa', QFA: '#ef4444', JBU: '#0284c7',
   AFR: '#3b82f6', UAE: '#dc2626', DLH: '#eab308', ANA: '#2563eb',
   VIR: '#e11d48', EZY: '#f97316', SIA: '#facc15', QTR: '#be123c',
-  JAL: '#ef4444', KLM: '#0ea5e9'
+  JAL: '#ef4444', KLM: '#0ea5e9', ACA: '#ef4444', WJA: '#14b8a6',
+  POE: '#38bdf8', TSC: '#3b82f6', JZA: '#ef4444'
+};
+
+const AIRLINE_NAMES = {
+  ACA: 'Air Canada', ROU: 'Air Canada Rouge', JZA: 'Jazz Aviation',
+  WJA: 'WestJet', WEN: 'WestJet Encore', POE: 'Porter Airlines',
+  TSC: 'Air Transat', FLE: 'Flair Airlines', PAL: 'PAL Airlines',
+  DAL: 'Delta Air Lines', UAL: 'United Airlines', AAL: 'American Airlines',
+  SWA: 'Southwest Airlines', ASA: 'Alaska Airlines', JBU: 'JetBlue',
+  NKS: 'Spirit Airlines', FFT: 'Frontier Airlines', HAL: 'Hawaiian Airlines',
+  SKW: 'SkyWest Airlines', ENY: 'Envoy Air', RPA: 'Republic Airways',
+  EDV: 'Endeavor Air', QXE: 'Horizon Air', ASH: 'Mesa Airlines',
+  FDX: 'FedEx Express', UPS: 'UPS Airlines', GTI: 'Atlas Air',
+  BAW: 'British Airways', VIR: 'Virgin Atlantic', AFR: 'Air France',
+  KLM: 'KLM', DLH: 'Lufthansa', SWR: 'SWISS', SAS: 'SAS',
+  IBE: 'Iberia', EIN: 'Aer Lingus', EZY: 'easyJet', RYR: 'Ryanair',
+  ANA: 'ANA', JAL: 'Japan Airlines', CPA: 'Cathay Pacific',
+  SIA: 'Singapore Airlines', KAL: 'Korean Air', AAR: 'Asiana Airlines',
+  EVA: 'EVA Air', CAL: 'China Airlines', QFA: 'Qantas', ANZ: 'Air New Zealand',
+  UAE: 'Emirates', QTR: 'Qatar Airways', ETD: 'Etihad Airways',
+  AMX: 'Aeroméxico', VOI: 'Volaris', VIV: 'VivaAerobus'
 };
 
 function latLonToNm(lat0, lon0, lat1, lon1) {
@@ -211,7 +232,7 @@ exports.handler = async (event) => {
       const validRoute = rsValid || dbValid;
 
       const route = {
-        airline: validRoute?.airline || dbRaw?.airline || rsRaw?.airline || a.ownOp || 'Live ADS-B',
+        airline: validRoute?.airline || dbRaw?.airline || rsRaw?.airline || a.ownOp || AIRLINE_NAMES[prefix] || 'Live ADS-B',
         flt: validRoute?.flt || dbRaw?.flt || rsRaw?.flt || call,
         orig: validRoute?.orig || '---',
         origCity: validRoute?.origCity || 'ROUTE UNKNOWN',
