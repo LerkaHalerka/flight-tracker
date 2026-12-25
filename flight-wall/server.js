@@ -86,31 +86,23 @@ const AIRLINE_COLORS = {
   KLM: '#0ea5e9'
 };
 
-async function fetchLiveFlights(lat, lon, radiusNm) {
-  const upstreams = [
-    `https://api.airplanes.live/v2/point/${lat}/${lon}/${radiusNm}`,
-    `https://api.adsb.lol/v2/point/${lat}/${lon}/${radiusNm}`,
-    `https://api.adsb.fi/v2/lat/${lat}/lon/${lon}/dist/${radiusNm}`
-  ];
-  let res = null;
-  let lastStatus = 0;
-  for (const url of upstreams) {
-    const attempt = await fetch(url, {
-      headers: { 'User-Agent': 'FlightWallRetro/1.0' },
-      signal: AbortSignal.timeout(5000)
-    }).catch(() => null);
-    if (attempt && attempt.ok) {
-      res = attempt;
-      break;
-    }
-    if (attempt) lastStatus = attempt.status;
-  }
-
-  if (!res) {
-    throw new Error(lastStatus ? `ADS-B upstream returned HTTP ${lastStatus}` : 'ADS-B upstream timeout');
-  }
-
+async function fetchUpstreamJson(url) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'FlightWallRetro/1.0' },
+    signal: AbortSignal.timeout(4000)
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
+  if (!data || !Array.isArray(data.ac)) throw new Error('Invalid ADS-B payload');
+  return data;
+}
+
+async function fetchLiveFlights(lat, lon, radiusNm) {
+  const data = await Promise.any([
+    fetchUpstreamJson(`https://api.adsb.lol/v2/point/${lat}/${lon}/${radiusNm}`),
+    fetchUpstreamJson(`https://api.airplanes.live/v2/point/${lat}/${lon}/${radiusNm}`),
+    fetchUpstreamJson(`https://api.adsb.fi/v2/lat/${lat}/lon/${lon}/dist/${radiusNm}`)
+  ]);
   const withDist = (data.ac || [])
     .filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
     .map(a => {

@@ -22,19 +22,30 @@ function haversineNm(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+const routeCache = new Map();
+const ROUTE_CACHE_TTL_MS = 30 * 60 * 1000;
+
 async function lookupRoute(callsign) {
   const clean = (callsign || '').trim().toUpperCase();
   if (!clean) return null;
+  const cached = routeCache.get(clean);
+  if (cached && Date.now() - cached.ts < ROUTE_CACHE_TTL_MS) return cached.data;
   try {
     const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(clean)}`, {
       headers: { 'User-Agent': 'FlightWallRetro/1.0' },
-      signal: AbortSignal.timeout(2000)
+      signal: AbortSignal.timeout(1500)
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      routeCache.set(clean, { ts: Date.now(), data: null });
+      return null;
+    }
     const json = await res.json();
     const fr = json?.response?.flightroute;
-    if (!fr) return null;
-    return {
+    if (!fr) {
+      routeCache.set(clean, { ts: Date.now(), data: null });
+      return null;
+    }
+    const data = {
       airline: fr.airline?.name || '',
       flt: fr.callsign_iata || clean,
       orig: fr.origin?.iata_code || fr.origin?.icao_code || '---',
@@ -46,9 +57,22 @@ async function lookupRoute(callsign) {
       destLat: typeof fr.destination?.latitude === 'number' ? fr.destination.latitude : null,
       destLon: typeof fr.destination?.longitude === 'number' ? fr.destination.longitude : null
     };
+    routeCache.set(clean, { ts: Date.now(), data });
+    return data;
   } catch {
     return null;
   }
+}
+
+async function fetchUpstreamJson(url) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'FlightWallRetro/1.0' },
+    signal: AbortSignal.timeout(4000)
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (!data || !Array.isArray(data.ac)) throw new Error('Invalid ADS-B payload');
+  return data;
 }
 
 exports.handler = async (event) => {
@@ -58,26 +82,11 @@ exports.handler = async (event) => {
   const radius = Math.min(100, Math.max(5, parseFloat(params.radius) || 30));
 
   try {
-    const upstreams = [
-      `https://api.airplanes.live/v2/point/${lat}/${lon}/${radius}`,
-      `https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`,
-      `https://api.adsb.fi/v2/lat/${lat}/lon/${lon}/dist/${radius}`
-    ];
-    let res = null;
-    let lastStatus = 0;
-    for (const url of upstreams) {
-      const attempt = await fetch(url, {
-        headers: { 'User-Agent': 'FlightWallRetro/1.0' },
-        signal: AbortSignal.timeout(4500)
-      }).catch(() => null);
-      if (attempt && attempt.ok) {
-        res = attempt;
-        break;
-      }
-      if (attempt) lastStatus = attempt.status;
-    }
-    if (!res) throw new Error(lastStatus ? `HTTP ${lastStatus}` : 'Upstream ADS-B timeout');
-    const data = await res.json();
+    const data = await Promise.any([
+      fetchUpstreamJson(`https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`),
+      fetchUpstreamJson(`https://api.airplanes.live/v2/point/${lat}/${lon}/${radius}`),
+      fetchUpstreamJson(`https://api.adsb.fi/v2/lat/${lat}/lon/${lon}/dist/${radius}`)
+    ]);
 
     const withDist = (data.ac || [])
       .filter(a => typeof a.lat === 'number' && typeof a.lon === 'number')
@@ -92,7 +101,7 @@ exports.handler = async (event) => {
       withDist.map(async ({ a, x, y }, idx) => {
         const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
         const prefix = call.replace(/[0-9]/g, '').slice(0, 3);
-        const route = idx < 8 ? await lookupRoute(call) : null;
+        const route = idx < 12 ? await lookupRoute(call) : null;
         const onGround = a.alt_baro === 'ground';
         const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
         const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
