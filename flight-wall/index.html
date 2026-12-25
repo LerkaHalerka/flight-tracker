@@ -484,7 +484,7 @@
         </div>
         <div class="flex items-center justify-between">
           <span class="text-slate-400">HIDE GROUND TRAFFIC (&lt;40 KTS)</span>
-          <input id="inputHideGround" type="checkbox" checked class="accent-emerald-400 w-4 h-4" />
+          <input id="inputHideGround" type="checkbox" class="accent-emerald-400 w-4 h-4" />
         </div>
         <div class="flex items-center justify-between">
           <span class="text-slate-400">AUTO-HIDE TOOLBAR (KIOSK)</span>
@@ -820,7 +820,7 @@
     let units = 'imperial';
     let showDataTags = true;
     let showTrails = true;
-    let hideGround = true;
+    let hideGround = false;
     let lastCycleTime = Date.now();
 
     // Customization & Kiosk State
@@ -831,7 +831,7 @@
     let dedicationPlate = 'SER. NO. 1225-XMAS';
     let radarCalibrated = 'CALIBRATED 1974';
     let overheadRadiusNm = 3.5;
-    let overheadLabel = '◉ OVERHEAD';
+    let overheadLabel = '◉ OVER HEAD';
 
     const LED_THEMES = {
       amber: { primary: '#ffaa00', glow: 'rgba(255,170,0,0.65)', secondary: '#fef3c7', secGlow: 'rgba(254,243,199,0.5)', barClass: 'bg-amber-500/90' },
@@ -987,15 +987,19 @@
     // ==================== LIVE ADS-B POLLING ====================
     const clientRouteCache = new Map();
     async function enrichDirectRoutes(flightList) {
-      await Promise.all(flightList.slice(0, 10).map(async (f) => {
+      let updated = false;
+      await Promise.all(flightList.slice(0, 20).map(async (f) => {
         if (!f.call || f.call === 'UNKN') return;
         let route = clientRouteCache.get(f.call);
         if (route === undefined) {
           try {
             const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(f.call)}`, {
-              signal: AbortSignal.timeout(2500)
+              signal: AbortSignal.timeout(3500)
             });
-            if (res.ok) {
+            if (res.status === 404) {
+              route = null;
+              clientRouteCache.set(f.call, null);
+            } else if (res.ok) {
               const json = await res.json();
               const fr = json?.response?.flightroute;
               route = fr ? {
@@ -1006,13 +1010,9 @@
                 dest: fr.destination?.iata_code || fr.destination?.icao_code || '---',
                 destCity: [fr.destination?.municipality, fr.destination?.country_iso_name].filter(Boolean).join(', ') || 'LIVE ADS-B'
               } : null;
-            } else {
-              route = null;
+              clientRouteCache.set(f.call, route);
             }
-          } catch {
-            route = null;
-          }
-          clientRouteCache.set(f.call, route);
+          } catch {}
         }
         if (route) {
           if (route.airline) f.airline = route.airline;
@@ -1021,8 +1021,10 @@
           f.origCity = route.origCity;
           f.dest = route.dest;
           f.destCity = route.destCity;
+          updated = true;
         }
       }));
+      return updated;
     }
 
     async function fetchDirectOpenSky() {
@@ -1074,7 +1076,7 @@
         })
         .filter(f => !hideGround || (!f.onGround && !(f.speed < 40 && f.alt < 300)))
         .sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))
-        .slice(0, 40);
+        .slice(0, 100);
 
       await enrichDirectRoutes(flights);
 
@@ -1129,7 +1131,7 @@
         })
         .filter(f => !hideGround || (!f.onGround && !(f.speed < 40 && f.alt < 300)))
         .sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y))
-        .slice(0, 40);
+        .slice(0, 100);
 
       await enrichDirectRoutes(flights);
 
@@ -1179,6 +1181,12 @@
           }
           document.getElementById('hubBadge').textContent = 'LIVE';
           updateAllUI();
+          const missingRoutes = flights.filter(f => f.orig === '---');
+          if (missingRoutes.length > 0) {
+            enrichDirectRoutes(missingRoutes).then((changed) => {
+              if (changed) updateAllUI();
+            });
+          }
           return;
         }
         throw new Error(data.error || 'No flight payload');
@@ -1587,15 +1595,18 @@
 
       // Render Queue Cards (Solari Split-Flap Tiles)
       const queueEl = document.getElementById('wallQueueGrid');
-      queueEl.innerHTML = flights.slice(0, 32).map(fl => {
+      queueEl.innerHTML = flights.map(fl => {
         const active = fl.id === f.id;
         const d = Math.hypot(fl.x, fl.y);
+        const isOver = d <= overheadRadiusNm;
         return `
           <button onclick="selectFlight('${fl.id}')"
             class="split-flap text-left p-2.5 rounded-md transition-colors font-mono-led ${
               active
                 ? '!border-[#e5a93c] !bg-[#23221d]'
-                : 'hover:border-stone-500'
+                : isOver
+                  ? '!border-rose-500/60 !bg-[#211518]'
+                  : 'hover:border-stone-500'
             }">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
@@ -1604,7 +1615,10 @@
                 </span>
                 <span class="text-xs font-bold tracking-wider truncate ${active ? 'text-[#e5a93c]' : 'text-[#f4f1ea]'}">${fl.call}</span>
               </div>
-              <span class="text-[11px] text-stone-400 shrink-0">${fmtDist(d)}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${isOver ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold tracking-wider">OVER HEAD</span>' : ''}
+                <span class="text-[11px] text-stone-400">${fmtDist(d)}</span>
+              </div>
             </div>
             <div class="text-[11px] text-stone-400 mt-1.5 flex justify-between">
               <span>${fl.orig} → ${fl.dest}</span>

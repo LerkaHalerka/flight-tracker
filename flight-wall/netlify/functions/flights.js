@@ -33,12 +33,13 @@ async function lookupRoute(callsign) {
   try {
     const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(clean)}`, {
       headers: { 'User-Agent': 'FlightWallRetro/1.0' },
-      signal: AbortSignal.timeout(1500)
+      signal: AbortSignal.timeout(3500)
     });
-    if (!res.ok) {
+    if (res.status === 404) {
       routeCache.set(clean, { ts: Date.now(), data: null });
       return null;
     }
+    if (!res.ok) return null;
     const json = await res.json();
     const fr = json?.response?.flightroute;
     if (!fr) {
@@ -95,13 +96,13 @@ exports.handler = async (event) => {
         return { a, x, y, dist: Math.hypot(x, y) };
       })
       .sort((p, q) => p.dist - q.dist)
-      .slice(0, 40);
+      .slice(0, 100);
 
     const flights = await Promise.all(
       withDist.map(async ({ a, x, y }, idx) => {
         const call = (a.flight || a.r || a.hex || 'UNKN').trim().toUpperCase();
         const prefix = call.replace(/[0-9]/g, '').slice(0, 3);
-        const route = idx < 12 ? await lookupRoute(call) : null;
+        const route = idx < 20 ? await lookupRoute(call) : null;
         const onGround = a.alt_baro === 'ground';
         const alt = onGround ? 0 : (typeof a.alt_baro === 'number' ? Math.round(a.alt_baro) : (typeof a.alt_geom === 'number' ? Math.round(a.alt_geom) : 0));
         const speed = typeof a.gs === 'number' ? Math.round(a.gs) : (typeof a.tas === 'number' ? Math.round(a.tas) : (typeof a.ias === 'number' ? Math.round(a.ias) : 0));
