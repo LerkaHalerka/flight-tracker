@@ -1000,8 +1000,68 @@
     const clientRouteCache = new Map();
     async function enrichDirectRoutes(flightList) {
       let updated = false;
-      await Promise.all(flightList.slice(0, 20).map(async (f) => {
-        if (!f.call || f.call === 'UNKN') return;
+      const needRoute = flightList.filter(f => f.call && f.call !== 'UNKN' && (f.orig === '---' || f.dest === '---'));
+      if (!needRoute.length) return false;
+
+      // 1. Fast batched lookup via adsb.lol routeset (great for FedEx/cargo & regional flights)
+      try {
+        const planes = needRoute.slice(0, 60).map(f => ({
+          callsign: f.call,
+          lat: typeof f.lat === 'number' ? f.lat : homeLat,
+          lng: typeof f.lon === 'number' ? f.lon : homeLon
+        }));
+        const res = await fetch('https://api.adsb.lol/api/0/routeset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ planes }),
+          signal: AbortSignal.timeout(3500)
+        });
+        if (res.ok) {
+          const rows = await res.json();
+          if (Array.isArray(rows)) {
+            const byCall = new Map();
+            for (const r of rows) {
+              const cs = (r.callsign || '').trim().toUpperCase();
+              const aps = Array.isArray(r._airports) ? r._airports : [];
+              if (!cs || aps.length === 0) continue;
+              const origAp = aps[0];
+              const destAp = aps.length > 1 ? aps[aps.length - 1] : null;
+              byCall.set(cs, {
+                airline: r.airline_code || '',
+                flt: cs,
+                orig: origAp?.iata || origAp?.icao || '---',
+                origCity: [origAp?.location, origAp?.countryiso2].filter(Boolean).join(', ') || origAp?.name || 'LIVE ADS-B',
+                origLat: typeof origAp?.lat === 'number' ? origAp.lat : null,
+                origLon: typeof origAp?.lon === 'number' ? origAp.lon : null,
+                dest: destAp?.iata || destAp?.icao || '---',
+                destCity: destAp ? ([destAp.location, destAp.countryiso2].filter(Boolean).join(', ') || destAp.name || 'LIVE ADS-B') : 'UNKNOWN',
+                destLat: typeof destAp?.lat === 'number' ? destAp.lat : null,
+                destLon: typeof destAp?.lon === 'number' ? destAp.lon : null
+              });
+            }
+            for (const f of needRoute) {
+              const r = byCall.get(f.call);
+              if (!r) continue;
+              clientRouteCache.set(f.call, r);
+              if (r.orig !== '---' && f.orig === '---') { f.orig = r.orig; f.origCity = r.origCity; updated = true; }
+              if (r.dest !== '---' && f.dest === '---') { f.dest = r.dest; f.destCity = r.destCity; updated = true; }
+              if (r.origLat !== null && r.origLon !== null && r.destLat !== null && r.destLon !== null) {
+                const curLat = typeof f.lat === 'number' ? f.lat : (homeLat + (f.y || 0) / 60);
+                const curLon = typeof f.lon === 'number' ? f.lon : (homeLon + (f.x || 0) / (60 * Math.max(0.2, Math.cos((homeLat * Math.PI) / 180))));
+                const totalNm = haversineNmClient(r.origLat, r.origLon, r.destLat, r.destLon);
+                const remNm = haversineNmClient(curLat, curLon, r.destLat, r.destLon);
+                if (totalNm > 5) f.progress = Math.max(2, Math.min(99, Math.round(((totalNm - remNm) / totalNm) * 100)));
+                if (f.speed > 60) f.etaMins = Math.max(1, Math.round((remNm / f.speed) * 60));
+                updated = true;
+              }
+            }
+          }
+        }
+      } catch {}
+
+      // 2. Per-callsign fallback via adsbdb.com for any still missing orig or dest
+      const stillMissing = flightList.filter(f => f.call && f.call !== 'UNKN' && (f.orig === '---' || f.dest === '---')).slice(0, 16);
+      await Promise.all(stillMissing.map(async (f) => {
         let route = clientRouteCache.get(f.call);
         if (route === undefined) {
           try {
@@ -1033,10 +1093,8 @@
         if (route) {
           if (route.airline) f.airline = route.airline;
           if (route.flt) f.flt = route.flt;
-          f.orig = route.orig;
-          f.origCity = route.origCity;
-          f.dest = route.dest;
-          f.destCity = route.destCity;
+          if (route.orig && route.orig !== '---') { f.orig = route.orig; f.origCity = route.origCity; }
+          if (route.dest && route.dest !== '---') { f.dest = route.dest; f.destCity = route.destCity; }
           if (route.origLat !== null && route.origLon !== null && route.destLat !== null && route.destLon !== null) {
             const curLat = typeof f.lat === 'number' ? f.lat : (homeLat + (f.y || 0) / 60);
             const curLon = typeof f.lon === 'number' ? f.lon : (homeLon + (f.x || 0) / (60 * Math.max(0.2, Math.cos((homeLat * Math.PI) / 180))));
